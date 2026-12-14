@@ -1,0 +1,55 @@
+<!--meta
+{"path": "/download/", "out": "download/index.html", "priority": "0.9", "changefreq": "weekly",
+ "title": "Download MCScan: free Minecraft mod & plugin malware scanner",
+ "og": "Download MCScan",
+ "desc": "Download MCScan for Windows, macOS or Linux. Install with pip or run from source, then scan your mods, plugins and modpacks for malware in seconds.",
+ "jsonld": "app"}
+-->
+<div class="wrap">
+  <div class="doc-hero">
+    <h1>Get MCScan</h1>
+    <p>MCScan is free and open source. It needs Python 3.10 or newer, which takes a minute to install if you don't have it yet.</p>
+  </div>
+  <div class="doc">
+    <div class="tabs" role="tablist" aria-label="Operating system">
+      <button role="tab" id="windows" aria-selected="true" aria-controls="p-win">Windows</button>
+      <button role="tab" id="mac" aria-selected="false" aria-controls="p-mac" tabindex="-1">macOS / Linux</button>
+      <button role="tab" id="source" aria-selected="false" aria-controls="p-src" tabindex="-1">From source</button>
+    </div>
+
+    <div class="panel" id="p-win" role="tabpanel" aria-labelledby="windows">
+      <ol>
+        <li>Install <a href="https://www.python.org/downloads/">Python 3.10+</a> and tick <strong>Add python.exe to PATH</strong> in the installer.</li>
+        <li>Download <strong>MCScan.zip</strong> from <a href="{{REPO}}/releases/latest">the latest release</a> and unzip it anywhere.</li>
+        <li>Double-click <code>install.bat</code>. It installs YARA rule support and drag-and-drop into the right Python.</li>
+        <li>Double-click <code>MCScan.bat</code> and press <strong>Scan my Minecraft folders</strong>.</li>
+      </ol>
+      <p>Have several Python versions? <code>install.bat</code> remembers the one it set up, and <code>MCScan.bat</code> and <code>scan.bat</code> use that same one.</p>
+    </div>
+
+    <div class="panel" id="p-mac" role="tabpanel" aria-labelledby="mac" hidden>
+      <p>Install with pip, then start the app or use the command line:</p>
+      <div class="copy"><pre>python3 -m pip install "mcscan[all] @ git+{{REPO}}"
+mcscan-gui</pre></div>
+      <p>On Linux you may need Tk first, for example <code>sudo apt install python3-tk</code>.</p>
+    </div>
+
+    <div class="panel" id="p-src" role="tabpanel" aria-labelledby="source" hidden>
+      <div class="copy"><pre>git clone {{REPO}}
+cd mcscan
+python -m pip install -e ".[all]"
+python -m mcscan gui</pre></div>
+    </div>
+
+    <h2>Command line</h2>
+    <p>Everything the app does also works in a terminal, which is handy for servers and CI.</p>
+    <div class="copy"><pre>mcscan scan ~/.minecraft/mods                 # scan a folder
+mcscan scan plugins/ --min SUSPICIOUS        # only show problems
+mcscan scan mods/ --html report.html --json report.json
+mcscan locations                             # list detected Minecraft folders</pre></div>
+    <p>The exit code is non-zero when something malicious is found, so you can block a deploy on it.</p>
+
+    <h2>Check the download</h2>
+    <p>Only download MCScan from this site or <a href="{{REPO}}">its GitHub repository</a>. Each release lists SHA-256 checksums so you can confirm your copy is the real one.</p>
+  </div>
+</div>

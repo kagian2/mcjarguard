@@ -1,0 +1,138 @@
+<!--meta
+{"path": "/", "out": "index.html", "priority": "1.0", "changefreq": "weekly",
+ "title": "MCScan: free malware scanner for Minecraft mods & plugins",
+ "og": "MCScan: scan your Minecraft mods before you play",
+ "desc": "Check Minecraft mods, plugins and modpacks for token stealers, RATs, backdoors and loaders. MCScan reads the bytecode without running it and explains the result in plain words. Free and open source.",
+ "jsonld": "app"}
+-->
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>Scan your mods <span class="pop">before they scan&nbsp;you.</span></h1>
+      <p class="lede">MCScan opens every .jar and reads its code to see whether a mod or plugin steals accounts, hides a backdoor or downloads something nasty. It never runs the file, and it tells you what it found in plain words.</p>
+      <div class="cta">
+        <a class="btn" href="{{ROOT}}download/">{{icon:download}}Download for free</a>
+        <a class="btn ghost" href="{{REPO}}">{{icon:github}}View on GitHub</a>
+      </div>
+      <p class="fine">
+        <span>{{icon:check}}Windows, macOS &amp; Linux</span>
+        <span>{{icon:check}}Works offline</span>
+        <span>{{icon:check}}Open source</span>
+      </p>
+    </div>
+    <div class="shot">
+      <div class="shot-frame">
+        <picture>
+          <source srcset="{{ROOT}}assets/img/app-results.webp" type="image/webp">
+          <img src="{{ROOT}}assets/img/app-results.png" width="1200" height="820" alt="MCScan results screen: 18 threats found, with a list of flagged jars and a plain-language explanation for the selected one" fetchpriority="high">
+        </picture>
+      </div>
+      <div class="badge b1"><i>{{icon:alert}}</i><span>Session stealer<small>Sends your token to a Telegram bot</small></span></div>
+      <div class="badge b2"><i>{{icon:shield}}</i><span>Everything else is clean<small>No malicious behaviour</small></span></div>
+    </div>
+  </div>
+
+  <div class="loaders" aria-label="Supported formats">
+    <ul>
+      <li>Fabric</li><li>Forge</li><li>NeoForge</li><li>Quilt</li><li>Spigot</li><li>Paper</li><li>Folia</li><li>BungeeCord</li><li>Velocity</li><li>Skript</li><li>Modrinth .mrpack</li><li>CurseForge packs</li><li>Nested jars</li>
+    </ul>
+  </div>
+</div>
+
+<section id="threats">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <h2>It knows what Minecraft malware actually does</h2>
+      <p>Most malicious mods look completely normal on the outside. MCScan looks for the behaviour hidden inside them.</p>
+    </div>
+    <ul class="threats">
+      <li class="reveal"><span class="blob t-coral">{{icon:key}}</span><div><h3>Account &amp; session stealers</h3><p>Code that grabs your Minecraft access token, Microsoft login or launcher accounts and sends them to a webhook or bot.</p></div></li>
+      <li class="reveal"><span class="blob t-sun">{{icon:message}}</span><div><h3>Discord &amp; browser grabbers</h3><p>Mods that dig through Discord and browser storage for tokens, cookies and saved passwords.</p></div></li>
+      <li class="reveal"><span class="blob t-aqua">{{icon:radio}}</span><div><h3>Remote access trojans</h3><p>Hidden remote control, including RATs that look up their server address on a blockchain so it can't be taken down.</p></div></li>
+      <li class="reveal"><span class="blob t-mint">{{icon:door}}</span><div><h3>Plugin backdoors</h3><p>Secret chat messages or hidden commands that give someone OP or console access on your server.</p></div></li>
+      <li class="reveal"><span class="blob t-coral">{{icon:package}}</span><div><h3>Loaders &amp; droppers</h3><p>Small, innocent-looking code that downloads the real malware later, the way fractureiser spread.</p></div></li>
+      <li class="reveal"><span class="blob t-aqua">{{icon:spread}}</span><div><h3>Infectors</h3><p>Malware that rewrites your other jars to copy itself into every mod in the folder.</p></div></li>
+      <li class="reveal"><span class="blob t-sun">{{icon:wallet}}</span><div><h3>Crypto clippers</h3><p>Code that swaps a wallet address on your clipboard for the attacker's.</p></div></li>
+      <li class="reveal"><span class="blob t-mint">{{icon:keyboard}}</span><div><h3>Keyloggers</h3><p>Global keyboard hooks that record what you type outside the game.</p></div></li>
+    </ul>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head center reveal">
+      <h2>Reads the code. Never runs it.</h2>
+      <p>Drop a file or point MCScan at your mods folder. This is what happens next, usually in under a second per jar.</p>
+    </div>
+    <ol class="flow">
+      <li class="reveal"><span class="orb">{{icon:folder}}</span><div><h3>Drop</h3><p>Single jars, whole folders, modpacks or your detected Minecraft folders.</p></div></li>
+      <li class="reveal"><span class="orb">{{icon:layers}}</span><div><h3>Unpack</h3><p>Opens jars inside jars, modpacks and files disguised as images.</p></div></li>
+      <li class="reveal"><span class="orb">{{icon:unlock}}</span><div><h3>Decrypt</h3><p>A sandboxed bytecode emulator recovers strings the author tried to hide.</p></div></li>
+      <li class="reveal"><span class="orb">{{icon:link}}</span><div><h3>Connect</h3><p>Looks for dangerous combinations, like reading a token <em>and</em> sending it off.</p></div></li>
+      <li class="reveal"><span class="orb">{{icon:shield}}</span><div><h3>Explain</h3><p>A clear verdict, the reasons behind it and what to do next.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section id="accuracy">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <h2>Fewer false alarms, because context matters</h2>
+      <p>Lots of good mods touch your session token or open network connections. MCScan looks at where the data goes before it decides.</p>
+    </div>
+    <div class="compare">
+      <div class="case reveal">
+        <span class="verdict v-clean">Clean</span>
+        <h3 style="margin-top:18px">An alt manager</h3>
+        <p>Reads your access token and sends it only to Microsoft's official account service, which is exactly what a login tool should do.</p>
+        <pre>getAccessToken()
+→ https://api.minecraftservices.com/minecraft/profile</pre>
+      </div>
+      <div class="case reveal">
+        <span class="verdict v-bad">Malicious · Stealer</span>
+        <h3 style="margin-top:18px">A "zoom" mod</h3>
+        <p>Reads the same token, then quietly posts it to a Telegram bot. The address is hidden as a list of numbers, but the emulator decodes it.</p>
+        <pre>getAccessToken() + getUuid()
+→ new char[]{104,116,116,112,115,...}
+→ https://api.telegram.org/bot…/sendMessage</pre>
+      </div>
+    </div>
+    <p class="proof reveal">In our test run over <strong>681 popular open-source libraries</strong>, MCScan raised <strong>zero</strong> malware alarms.</p>
+  </div>
+</section>
+
+<section id="safe">
+  <div class="wrap safe">
+    <div class="shot reveal">
+      <div class="shot-frame">
+        <picture>
+          <source srcset="{{ROOT}}assets/img/app-home.webp" type="image/webp">
+          <img src="{{ROOT}}assets/img/app-home.png" width="1200" height="820" loading="lazy" alt="MCScan home screen with a drop area and a 'Scan my Minecraft folders' button">
+        </picture>
+      </div>
+    </div>
+    <div class="reveal">
+      <h2>One button. A clear answer.</h2>
+      <p style="color:var(--soft);font-size:1.15rem">The app finds your Minecraft, launcher and server folders by itself. Press scan, and you get a short list of what needs attention.</p>
+      <ul class="ticks">
+        <li>{{icon:check}}<span><strong>Nothing leaves your PC.</strong> Files are checked locally. The optional Modrinth lookup sends only a file hash.</span></li>
+        <li>{{icon:check}}<span><strong>Quarantine, not delete.</strong> Flagged files are moved somewhere safe and can be restored.</span></li>
+        <li>{{icon:check}}<span><strong>Plain words first.</strong> Technical details, JSON and HTML reports are one click away when you need them.</span></li>
+        <li>{{icon:check}}<span><strong>Eight themes,</strong> from Midnight to Daylight and High contrast.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="band reveal">
+    <span class="bub" style="width:180px;height:180px;right:6%;top:-50px"></span>
+    <span class="bub" style="width:70px;height:70px;right:26%;bottom:22px"></span>
+    <span class="bub" style="width:36px;height:36px;right:16%;bottom:90px"></span>
+    <div>
+      <h2>Downloaded a mod from a link someone sent you?</h2>
+      <p>Check it first. It takes a few seconds and it's free.</p>
+    </div>
+    <a class="btn" href="{{ROOT}}download/">{{icon:download}}Get MCScan</a>
+  </div>
+</div>

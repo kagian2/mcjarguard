@@ -1,0 +1,2 @@
+yara-python>=4.3
+tkinterdnd2>=0.4

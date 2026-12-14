@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcscan"
+dynamic = ["version"]
+description = "Static malware scanner for Minecraft mods, plugins and modpacks: finds stealers, RATs and backdoors without running them."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+keywords = ["minecraft", "malware", "scanner", "fabric", "forge", "spigot", "paper", "security", "stealer", "backdoor"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Topic :: Security",
+  "Environment :: X11 Applications",
+  "Environment :: Win32 (MS Windows)",
+]
+
+[project.optional-dependencies]
+yara = ["yara-python>=4.3"]
+dnd = ["tkinterdnd2>=0.4"]
+all = ["yara-python>=4.3", "tkinterdnd2>=0.4"]
+
+[project.scripts]
+mcscan = "mcscan.cli:main"
+
+[project.gui-scripts]
+mcscan-gui = "mcscan.gui:run"
+
+[project.urls]
+Homepage = "https://github.com/kagian2/mcscan"
+Issues = "https://github.com/kagian2/mcscan/issues"
+
+[tool.setuptools]
+packages = ["mcscan"]
+
+[tool.setuptools.dynamic]
+version = { attr = "mcscan.VERSION" }
+
+[tool.setuptools.package-data]
+mcscan = ["assets/*", "yara_rules/*.yar"]

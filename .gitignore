@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+tests/out/
+website/_site/
+report.html
+*.log
+.DS_Store
+# never commit real malware samples
+samples-malicious/
+*.quarantine
+.python

@@ -1,0 +1,54 @@
+<!--meta
+{"path": "/how-it-works/", "out": "how-it-works/index.html", "priority": "0.8", "changefreq": "monthly",
+ "title": "How MCScan detects Minecraft malware",
+ "og": "How MCScan detects Minecraft malware",
+ "desc": "How MCScan finds stealers, RATs and backdoors in Minecraft mods and plugins: bytecode analysis, a sandboxed string-decryption emulator, behaviour combinations, YARA rules and known families.",
+ "jsonld": "article"}
+-->
+<div class="wrap">
+  <div class="doc-hero">
+    <h1>How MCScan decides what's malware</h1>
+    <p>No single string or API call makes a mod malicious. MCScan reads the code, works out what it does, and only raises an alarm when the pieces add up to something harmful.</p>
+  </div>
+  <div class="doc">
+    <h2>It never runs your files</h2>
+    <p>MCScan is a static scanner. It opens jars as zip archives and parses the Java class files itself. It never starts Java, never loads a class and never executes a script. That's why it's safe to point it at a mod you already suspect.</p>
+
+    <h2>What it looks at</h2>
+    <h3>Every file in the archive</h3>
+    <p>Class files, resources, jars nested inside jars, modpacks (<code>.mrpack</code> and CurseForge zips), Skript files and files that pretend to be something else, like a class saved as <code>icon.png</code>. High-entropy blobs and encrypted payloads are flagged too.</p>
+    <h3>The bytecode</h3>
+    <p>For each method MCScan follows which APIs are called and which constants flow into them: network requests, process launches, reflection, class loading, file access in launcher and browser folders, and Minecraft's own session and account objects.</p>
+    <h3>Hidden strings</h3>
+    <p>Malware authors encrypt URLs and file paths so a simple text search finds nothing. MCScan's sandboxed bytecode emulator runs only the string-building code, with a strict instruction budget and no access to files, network or reflection, and recovers the real values.</p>
+
+    <h2>Behaviour, not keywords</h2>
+    <p>A finding on its own is weak evidence. Verdicts come from combinations that only make sense for malware, for example:</p>
+    <ul>
+      <li><strong>Stealer:</strong> reads a session token or credential store <em>and</em> sends data to a webhook, bot or unknown server.</li>
+      <li><strong>Backdoor:</strong> a chat listener or command that grants OP or runs console commands for a secret word or UUID, without a permission check.</li>
+      <li><strong>Loader:</strong> downloads code from an obfuscated or raw-IP address <em>and</em> defines or launches it.</li>
+      <li><strong>Remote access trojan:</strong> blockchain-based C2 lookups, trust-all TLS with hand-written HTTP, or a second-stage Python payload.</li>
+    </ul>
+    <p>The same signals are cleared when the context is legitimate. A login tool that only talks to Mojang and Microsoft, an auto-updater that downloads from Modrinth, or Discord Rich Presence over the local pipe all stay clean.</p>
+
+    <h2>Verdicts</h2>
+    <table>
+      <thead><tr><th>Verdict</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td><span class="verdict v-bad">Malicious</span></td><td>Matches a known family or a clearly harmful combination. Quarantine it.</td></tr>
+        <tr><td>Likely malicious</td><td>Strong evidence of harmful behaviour. Treat it as malware unless you trust the source.</td></tr>
+        <tr><td>Suspicious</td><td>Unusual capabilities, heavy obfuscation or a known vulnerability. Check where it came from.</td></tr>
+        <tr><td>Low risk</td><td>Some sensitive capabilities, nothing that combines into an attack.</td></tr>
+        <tr><td><span class="verdict v-clean">Clean</span></td><td>No signs of malware.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Signatures and known families</h2>
+    <p>On top of behaviour analysis, MCScan matches named families such as fractureiser, plus bundled YARA rules for patterns like blockchain dead-drop C2, Telegram exfiltration and token-JSON exfiltration. You can add your own rules and hash lists, and update the signature database from the app.</p>
+
+    <h2>How it's tested</h2>
+    <p>Every detection is backed by an inert test sample that must be caught, and where the pattern has a legitimate twin, a "trap" sample that must stay clean. The suite runs on every change, and new rules are checked against hundreds of real open-source jars for false alarms.</p>
+    <p>Found something it missed? <a href="{{REPO}}/issues/new/choose">Report it with the file's SHA-256</a>, but please don't upload the file itself.</p>
+  </div>
+</div>

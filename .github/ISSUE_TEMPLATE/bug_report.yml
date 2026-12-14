@@ -1,0 +1,14 @@
+name: Bug report
+description: The app or CLI crashed or behaved wrongly
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: Steps to reproduce }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: MCScan version and OS, placeholder: "1.2.0 on Windows 11" }
+  - type: textarea
+    id: log
+    attributes: { label: Log, description: "View > Activity log > Save..., or %APPDATA%/MCScan/logs/mcscan.log", render: text }
