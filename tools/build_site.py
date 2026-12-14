@@ -139,7 +139,9 @@ def build(site, repo, gsc=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--url", default=os.environ.get("SITE_URL", "https://kagian2.github.io/mcscan"),
+    vercel = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")  # set automatically during Vercel builds
+    default_url = os.environ.get("SITE_URL") or (f"https://{vercel}" if vercel else "https://kagian2.github.io/mcscan")
+    ap.add_argument("--url", default=default_url,
                     help="public site URL, e.g. https://name.github.io/mcscan")
     ap.add_argument("--repo", default=os.environ.get("REPO_URL"),
                     help="GitHub repository URL (default: derived from GITHUB_REPOSITORY or kagian2/mcscan)")
