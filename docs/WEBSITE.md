@@ -9,7 +9,16 @@ The site is static HTML in `website/` (sources in `website/src`, assets in `webs
 python tools/build_site.py --serve      # http://localhost:8000
 ```
 
-## Publish on GitHub Pages
+## Live site: Vercel
+The main site is **https://mcscan.vercel.app**, served by the Vercel project `mcscan` (team "kagian's projects"),
+linked to this repo. Every push to `main` redeploys it, using `vercel.json` (`python3 tools/build_site.py` →
+`website/_site`). The production URL is picked up automatically from `VERCEL_PROJECT_PRODUCTION_URL`.
+Set a `GSC_TOKEN` environment variable in the Vercel project to add the Search Console tag.
+
+The GitHub Pages copy below is a mirror. The repo variable `SITE_URL=https://mcscan.vercel.app` makes its canonical
+URLs point at Vercel, so Google indexes only the Vercel address.
+
+## Publish on GitHub Pages (mirror)
 1. Push the repo to GitHub.
 2. Settings → Pages → Source: **GitHub Actions**.
 3. The `Website` workflow builds and deploys on every push to `main` that touches `website/`.

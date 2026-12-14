@@ -14,10 +14,10 @@ Finds account stealers, RATs, backdoors and loaders by reading the bytecode, wit
 </p>
 
 <p align="center">
-  <a href="https://kagian2.github.io/mcscan/"><b>Website</b></a> ·
-  <a href="https://kagian2.github.io/mcscan/download/"><b>Download</b></a> ·
-  <a href="https://kagian2.github.io/mcscan/how-it-works/">How it works</a> ·
-  <a href="https://kagian2.github.io/mcscan/faq/">FAQ</a>
+  <a href="https://mcscan.vercel.app/"><b>Website</b></a> ·
+  <a href="https://mcscan.vercel.app/download/"><b>Download</b></a> ·
+  <a href="https://mcscan.vercel.app/how-it-works/">How it works</a> ·
+  <a href="https://mcscan.vercel.app/faq/">FAQ</a>
 </p>
 
 <p align="center"><img src="docs/images/app-results.png" width="820" alt="MCScan results: a Telegram session stealer flagged with a plain-language explanation"></p>
@@ -49,7 +49,7 @@ python -m pip install "mcscan[all] @ git+https://github.com/kagian2/mcscan"
 mcscan-gui
 ```
 **Windows, no terminal:** download `MCScan.zip` from the [latest release](https://github.com/kagian2/mcscan/releases/latest),
-unzip it, double-click **`install.bat`** once, then **`MCScan.bat`**. See the [download page](https://kagian2.github.io/mcscan/download/).
+unzip it, double-click **`install.bat`** once, then **`MCScan.bat`**. See the [download page](https://mcscan.vercel.app/download/).
 
 ## Command line
 ```bash
