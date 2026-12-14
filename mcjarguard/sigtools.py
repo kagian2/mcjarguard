@@ -75,13 +75,13 @@ def import_hashes(path: str, default_family: str = "Imported malware hash") -> i
 
 
 def _fetch(url: str) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": f"MCScan/{VERSION}"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"MCJarGuard/{VERSION}"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read(64 * 1024 * 1024).decode("utf-8", errors="replace")
 
 
 def merge_feed_text(d: dict, text: str, source: str) -> tuple[int, int]:
-    """Feeds may be MCScan JSON ({"strings":{}, "sha256":{}}) or a plain/CSV hash list.
+    """Feeds may be MCJarGuard JSON ({"strings":{}, "sha256":{}}) or a plain/CSV hash list.
     Allowlists are never taken from feeds (a feed must not be able to whitelist malware)."""
     added_s = added_h = 0
     try:

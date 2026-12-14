@@ -10,26 +10,26 @@ python tools/build_site.py --serve      # http://localhost:8000
 ```
 
 ## Live site: Vercel
-The main site is **https://mcscan.vercel.app**, served by the Vercel project `mcscan` (team "kagian's projects"),
+The main site is **https://mcjarguard.vercel.app**, served by the Vercel project `mcjarguard` (team "kagian's projects"),
 linked to this repo. Every push to `main` redeploys it, using `vercel.json` (`python3 tools/build_site.py` →
 `website/_site`). The production URL is picked up automatically from `VERCEL_PROJECT_PRODUCTION_URL`.
 Set a `GSC_TOKEN` environment variable in the Vercel project to add the Search Console tag.
 
-The GitHub Pages copy below is a mirror. The repo variable `SITE_URL=https://mcscan.vercel.app` makes its canonical
+The GitHub Pages copy below is a mirror. The repo variable `SITE_URL=https://mcjarguard.vercel.app` makes its canonical
 URLs point at Vercel, so Google indexes only the Vercel address.
 
 ## Publish on GitHub Pages (mirror)
 1. Push the repo to GitHub.
 2. Settings → Pages → Source: **GitHub Actions**.
 3. The `Website` workflow builds and deploys on every push to `main` that touches `website/`.
-   It uses the Pages URL automatically (`https://<you>.github.io/mcscan`).
+   It uses the Pages URL automatically (`https://<you>.github.io/mcjarguard`).
 4. Custom domain? Set it in Settings → Pages, then add a repository **variable** `SITE_URL`
-   (Settings → Secrets and variables → Actions → Variables), e.g. `https://mcscan.example`, so canonical URLs and the
+   (Settings → Secrets and variables → Actions → Variables), e.g. `https://mcjarguard.example`, so canonical URLs and the
    sitemap use it.
 
 ## Google Search Console
 1. Open https://search.google.com/search-console and add a **URL-prefix** property with the exact site URL
-   (for GitHub Pages: `https://<you>.github.io/mcscan/`).
+   (for GitHub Pages: `https://<you>.github.io/mcjarguard/`).
 2. Choose **HTML tag** verification and copy the `content="..."` token.
 3. Add a repository variable `GSC_TOKEN` with that token (Settings → Secrets and variables → Actions → Variables).
    The Website workflow adds the verification tag automatically. Re-run it, then click **Verify**.
@@ -42,7 +42,7 @@ each page. The 404 page is `noindex` and left out. `robots.txt` allows everythin
 
 Building by hand instead (any static host):
 ```bash
-python tools/build_site.py --url https://your.site --repo https://github.com/you/mcscan --gsc TOKEN
+python tools/build_site.py --url https://your.site --repo https://github.com/you/mcjarguard --gsc TOKEN
 # upload website/_site/
 ```
 
@@ -51,7 +51,7 @@ Create `website/src/pages/<name>.html` starting with a meta block:
 ```html
 <!--meta
 {"path": "/guide/", "out": "guide/index.html", "priority": "0.6", "changefreq": "monthly",
- "title": "Page title · MCScan", "og": "Share title", "desc": "150-character description for Google."}
+ "title": "Page title · MCJarGuard", "og": "Share title", "desc": "150-character description for Google."}
 -->
 ```
 Use `{{ROOT}}` for links to other pages and assets, `{{REPO}}` for the GitHub URL and `{{icon:name}}` for icons.

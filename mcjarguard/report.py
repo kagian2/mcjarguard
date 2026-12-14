@@ -16,7 +16,7 @@ SEV_COLORS = {"critical": "#f85149", "high": "#f0883e", "medium": "#d29922", "lo
 
 def to_json(reports, path: str) -> None:
     with open(path, "w", encoding="utf-8") as f:
-        json.dump({"tool": "MCScan", "version": VERSION, "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
+        json.dump({"tool": "MCJarGuard", "version": VERSION, "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
                    "results": [r.to_dict() for r in reports]}, f, indent=2)
 
 
@@ -35,7 +35,7 @@ def _logo_tag() -> str:
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "logo-128.png")
     try:
         with open(p, "rb") as f:
-            return "<img alt='MCScan' src='data:image/png;base64," + base64.b64encode(f.read()).decode() + "'>"
+            return "<img alt='MCJarGuard' src='data:image/png;base64," + base64.b64encode(f.read()).decode() + "'>"
     except OSError:
         return ""
 
@@ -72,7 +72,7 @@ def to_html(reports, path: str) -> None:
     summary = " ".join(
         f"<span class='badge' style='background:{VERDICT_COLORS[v]}'>{v}: {counts[v]}</span>"
         for v in VERDICT_COLORS if v in counts)
-    doc = f"""<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>MCScan report</title>
+    doc = f"""<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>MCJarGuard report</title>
 <style>
 body{{font:14px/1.5 system-ui,Segoe UI,sans-serif;background:#0d1117;color:#c9d1d9;margin:0;padding:32px;max-width:1200px;margin:auto}}
 h1{{font-size:22px;margin:0 0 4px}} .brand{{display:flex;gap:14px;align-items:center;margin-bottom:8px}}
@@ -87,7 +87,7 @@ table{{border-collapse:collapse;width:100%;margin-top:8px;font-size:13px}} td,th
 .loc{{font-family:Consolas,monospace;font-size:11px;color:#8b949e;word-break:break-all}}
 .ioc{{font-size:12px;color:#8b949e;word-break:break-all}}
 </style></head><body>
-<div class='brand'>{_logo_tag()}<div><h1>MC<span style='color:#34d399'>Scan</span> report</h1><div class='sub'>{len(reports)} files · generated {time.strftime('%Y-%m-%d %H:%M')} · MCScan {VERSION}</div></div></div>
+<div class='brand'>{_logo_tag()}<div><h1>MC<span style='color:#34d399'>JarGuard</span> report</h1><div class='sub'>{len(reports)} files · generated {time.strftime('%Y-%m-%d %H:%M')} · MCJarGuard {VERSION}</div></div></div>
 <div>{summary}</div>{''.join(rows)}</body></html>"""
     with open(path, "w", encoding="utf-8") as f:
         f.write(doc)

@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.zip.*;
 import javax.net.ssl.*;
 
-/** INERT TEST SAMPLE for MCScan - mimics an obfuscated Minecraft RAT; never run. */
+/** INERT TEST SAMPLE for MCJarGuard - mimics an obfuscated Minecraft RAT; never run. */
 public class Core {
     static String grab(String user, String uuid, String tok) {
         char[] a1 = new char[]{25245,25295,25217,25224,25447,25467,25470,25462,25459,25408,25358,25353,25368};

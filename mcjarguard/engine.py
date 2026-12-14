@@ -127,7 +127,13 @@ class FileReport:
 # ---------------------------------------------------------------------------
 def data_dir() -> str:
     base = os.environ.get("APPDATA") or os.path.expanduser("~/.config")
-    d = os.path.join(base, "MCScan")
+    d = os.path.join(base, "MCJarGuard")
+    old = os.path.join(base, "MCScan")  # name before the rename: carry settings, cache and quarantine over
+    if not os.path.isdir(d) and os.path.isdir(old):
+        try:
+            os.rename(old, d)
+        except OSError:
+            pass
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -1735,7 +1741,7 @@ def load_yara() -> None:
     try:
         import yara  # type: ignore
     except ImportError:
-        _YARA["error"] = (f"yara-python is not installed for the Python running MCScan "
+        _YARA["error"] = (f"yara-python is not installed for the Python running MCJarGuard "
                           f"({sys.version.split()[0]}, {sys.executable}). Run install.bat, or: "
                           f'"{sys.executable}" -m pip install yara-python')
         return

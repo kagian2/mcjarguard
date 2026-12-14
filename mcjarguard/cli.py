@@ -1,7 +1,7 @@
 """Command-line interface.
 
-    python -m mcscan scan <paths...> [--json out.json] [--html out.html] [--csv out.csv]
-    python -m mcscan gui
+    python -m mcjarguard scan <paths...> [--json out.json] [--html out.html] [--csv out.csv]
+    python -m mcjarguard gui
 Exit code: 0 clean, 1 suspicious, 2 malicious / likely malicious.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ RST = "\033[0m"
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="mcscan", description="Minecraft mod / plugin malware scanner")
+    ap = argparse.ArgumentParser(prog="mcjarguard", description="Minecraft mod / plugin malware scanner")
     sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("scan", help="scan files or folders")
     s.add_argument("paths", nargs="*")

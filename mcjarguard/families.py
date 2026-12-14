@@ -6,7 +6,7 @@ Two kinds of entries:
   * Generic families - behaviour classifiers matched on combinations of engine rule IDs. They name *what the
     file does* (e.g. "MC.SessionStealer") even for brand-new samples no one has catalogued yet.
 
-Users can extend everything through %APPDATA%/MCScan/signatures.json, hash-list imports and YARA rules.
+Users can extend everything through %APPDATA%/MCJarGuard/signatures.json, hash-list imports and YARA rules.
 """
 from __future__ import annotations
 

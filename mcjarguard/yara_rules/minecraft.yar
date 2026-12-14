@@ -1,8 +1,8 @@
 /*
-  Bundled MCScan YARA rules. Matched against every archive entry (classes, resources) and the whole file.
+  Bundled MCJarGuard YARA rules. Matched against every archive entry (classes, resources) and the whole file.
   meta.family  -> treated as known malware (verdict MALICIOUS)
   meta.weight  -> otherwise, finding weight (default 30)
-  Add your own .yar files to %APPDATA%\MCScan\yara\
+  Add your own .yar files to %APPDATA%\MCJarGuard\yara\
 */
 
 rule MC_Fractureiser_Stage0

@@ -15,4 +15,4 @@ body:
     attributes: { label: SHA-256 }
   - type: textarea
     id: report
-    attributes: { label: MCScan output, render: text }
+    attributes: { label: MCJarGuard output, render: text }

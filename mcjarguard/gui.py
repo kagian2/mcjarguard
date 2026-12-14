@@ -1,4 +1,4 @@
-"""Tkinter GUI for MCScan."""
+"""Tkinter GUI for MCJarGuard."""
 from __future__ import annotations
 
 import json
@@ -80,7 +80,7 @@ F_SM = ("Segoe UI", 9)
 class App:
     def __init__(self, root: tk.Tk):
         self.root = root
-        root.title(f"MCScan {VERSION} - Minecraft mod & plugin malware scanner")
+        root.title(f"MCJarGuard {VERSION} - Minecraft mod & plugin malware scanner")
         root.geometry("1200x820")
         root.minsize(900, 600)
         self.settings = _load_settings()
@@ -124,7 +124,7 @@ class App:
         self._layout()
         self._load_locations()
         self._enable_dnd()
-        self.log("INFO", f"MCScan {VERSION} started - logs: {self.log_dir}")
+        self.log("INFO", f"MCJarGuard {VERSION} started - logs: {self.log_dir}")
         i = SIG.info()
         self.log("INFO", f"Engine: {i['string_rules']} string rules, {i['api_rules']} API rules, "
                          f"{i['named_families']} named + {i['generic_families']} behaviour families, "
@@ -140,8 +140,8 @@ class App:
         try:
             if sys.platform == "win32":
                 import ctypes
-                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MCScan.Scanner")
-                self.root.iconbitmap(default=os.path.join(ASSETS, "mcscan.ico"))
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MCJarGuard.Scanner")
+                self.root.iconbitmap(default=os.path.join(ASSETS, "mcjarguard.ico"))
             self._icons = [tk.PhotoImage(file=os.path.join(ASSETS, f"icon-{n}.png")) for n in (16, 32, 48, 64, 256)]
             self.root.iconphoto(True, *self._icons)
         except Exception:
@@ -327,7 +327,7 @@ class App:
         mb.add_cascade(label="Tools", menu=t)
         h = sub()
         h.add_command(label="How verdicts work", command=self.help_verdicts)
-        h.add_command(label="About MCScan", command=self.about)
+        h.add_command(label="About MCJarGuard", command=self.about)
         mb.add_cascade(label="Help", menu=h)
         self.root.config(menu=mb)
         self.root.bind("<Control-o>", lambda e: self.pick_files())
@@ -355,7 +355,7 @@ class App:
         if self.logo_img is not None:
             self.logo_sm = self.logo_img.subsample(2) if self.logo_img.width() >= 48 else self.logo_img
             tk.Label(top, image=self.logo_sm, bg=BG).pack(side="left", padx=(0, 8))
-        tk.Label(top, text="MCScan", bg=BG, fg=HEAD, font=("Segoe UI Semibold", 12)).pack(side="left")
+        tk.Label(top, text="MCJarGuard", bg=BG, fg=HEAD, font=("Segoe UI Semibold", 12)).pack(side="left")
         self.top_right = tk.Frame(top, bg=BG)
         self.top_right.pack(side="right")
 
@@ -391,7 +391,7 @@ class App:
         col = tk.Frame(h, bg=BG)
         col.place(relx=0.5, rely=0.44, anchor="center")
         tk.Label(col, text="Check your mods and plugins", bg=BG, fg=HEAD, font=F_H1).pack()
-        tk.Label(col, text="MCScan looks inside .jar files for stealers, RATs and backdoors without running them.",
+        tk.Label(col, text="MCJarGuard looks inside .jar files for stealers, RATs and backdoors without running them.",
                  bg=BG, fg=MUTED, font=FONT).pack(pady=(6, 26))
         self.drop = tk.Canvas(col, width=600, height=176, bg=BG, highlightthickness=0, cursor="hand2")
         self.drop.pack()
@@ -791,7 +791,7 @@ class App:
                     self._finish(msg[1])
                 elif kind == "modrinth":
                     self.log("INFO", msg[1].replace("\n", " ").strip())
-                    messagebox.showinfo("MCScan", msg[1])
+                    messagebox.showinfo("MCJarGuard", msg[1])
         except queue.Empty:
             pass
         if got_result:
@@ -822,7 +822,7 @@ class App:
         self.bar.configure(value=int(frac * 1000))
         pct = int(frac * 100)
         self.pct_lbl.configure(text=f"{pct}%")
-        self.root.title(f"MCScan - scanning {pct}%")
+        self.root.title(f"MCJarGuard - scanning {pct}%")
         if self.current_file:
             cf = self.current_file
             txt = cf.split("!/", 1)[1].rsplit("/", 1)[-1] + "  in  " + os.path.basename(cf.split("!/", 1)[0]) \
@@ -836,10 +836,10 @@ class App:
     def _setup_file_log(self):
         self.log_dir = os.path.join(E.data_dir(), "logs")
         os.makedirs(self.log_dir, exist_ok=True)
-        self.flog = logging.getLogger("mcscan.gui")
+        self.flog = logging.getLogger("mcjarguard.gui")
         self.flog.setLevel(logging.DEBUG)
         if not self.flog.handlers:
-            h = logging.handlers.RotatingFileHandler(os.path.join(self.log_dir, "mcscan.log"), maxBytes=2_000_000,
+            h = logging.handlers.RotatingFileHandler(os.path.join(self.log_dir, "mcjarguard.log"), maxBytes=2_000_000,
                                                      backupCount=5, encoding="utf-8")
             h.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(message)s"))
             self.flog.addHandler(h)
@@ -922,7 +922,7 @@ class App:
         self._render_log()
 
     def save_log(self):
-        p = filedialog.asksaveasfilename(defaultextension=".log", initialfile="mcscan.log",
+        p = filedialog.asksaveasfilename(defaultextension=".log", initialfile="mcjarguard.log",
                                          filetypes=[("Log", "*.log *.txt")])
         if p:
             with open(p, "w", encoding="utf-8") as f:
@@ -946,7 +946,7 @@ class App:
         self.bar.stop()
         self.phase = "idle"
         stopped = self.cancel_flag
-        self.root.title(f"MCScan {VERSION}")
+        self.root.title(f"MCJarGuard {VERSION}")
         lc = {}
         for r in new:
             lc[r.verdict] = lc.get(r.verdict, 0) + 1
@@ -1233,7 +1233,7 @@ class App:
         def work():
             try:
                 req = urllib.request.Request(f"https://api.modrinth.com/v2/version_file/{r.sha1}?algorithm=sha1",
-                                             headers={"User-Agent": f"MCScan/{VERSION}"})
+                                             headers={"User-Agent": f"MCJarGuard/{VERSION}"})
                 with urllib.request.urlopen(req, timeout=10) as resp:
                     v = json.load(resp)
                 msg = (f"{r.name}\n\nThis exact file is published on Modrinth:\n"
@@ -1331,7 +1331,7 @@ class App:
             return
         for r in sel[:5]:
             win = tk.Toplevel(self.root)
-            win.title(f"MCScan report - {r.name}")
+            win.title(f"MCJarGuard report - {r.name}")
             win.geometry("980x760")
             win.configure(bg=BG)
             bar = ttk.Frame(win, padding=(10, 8))
@@ -1370,7 +1370,7 @@ class App:
 
     def _reveal(self, p):
         if not os.path.exists(p):
-            messagebox.showinfo("MCScan", "The file no longer exists (quarantined or deleted).")
+            messagebox.showinfo("MCJarGuard", "The file no longer exists (quarantined or deleted).")
             return
         if sys.platform == "win32":
             subprocess.Popen(["explorer", "/select,", os.path.normpath(p)])
@@ -1383,7 +1383,7 @@ class App:
         d = os.path.join(E.data_dir(), "reports")
         os.makedirs(d, exist_ok=True)
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in label)[:60]
-        p = os.path.join(d, f"mcscan-{safe}-{time.strftime('%Y%m%d-%H%M%S')}.html")
+        p = os.path.join(d, f"mcjarguard-{safe}-{time.strftime('%Y%m%d-%H%M%S')}.html")
         REP.to_html(rs, p)
         webbrowser.open("file:///" + p.replace("\\", "/"))
         self.log("INFO", f"HTML report ({len(rs)} file(s)) -> {p}")
@@ -1419,7 +1419,7 @@ class App:
             messagebox.showinfo("Export", "Nothing to export yet.")
             return
         ext = {"html": ".html", "json": ".json", "csv": ".csv"}[kind]
-        p = filedialog.asksaveasfilename(defaultextension=ext, initialfile=f"mcscan-report{ext}",
+        p = filedialog.asksaveasfilename(defaultextension=ext, initialfile=f"mcjarguard-report{ext}",
                                          filetypes=[(kind.upper(), "*" + ext)])
         if not p:
             return
@@ -1479,7 +1479,7 @@ class App:
             messagebox.showinfo("Import", f"Imported {n} new malware hashes.")
 
     def add_feed(self):
-        url = simpledialog.askstring("Signature feed", "HTTPS URL of an MCScan JSON feed or a SHA-256 hash list:",
+        url = simpledialog.askstring("Signature feed", "HTTPS URL of an MCJarGuard JSON feed or a SHA-256 hash list:",
                                      parent=self.root)
         if not url:
             return
@@ -1588,7 +1588,7 @@ class App:
 
     def about(self):
         w = tk.Toplevel(self.root, bg=PANEL)
-        w.title("About MCScan")
+        w.title("About MCJarGuard")
         w.resizable(False, False)
         w.transient(self.root)
         if self.logo_big is not None:
@@ -1612,7 +1612,7 @@ class App:
 
     def help_verdicts(self):
         messagebox.showinfo("How verdicts work", (
-            "MCScan decompiles nothing and runs nothing: it parses the bytecode of every class (including jars "
+            "MCJarGuard decompiles nothing and runs nothing: it parses the bytecode of every class (including jars "
             "nested inside jars, disguised files and Base64/byte-array hidden strings) and looks at what the code "
             "references and how those references combine.\n\n"
             "MALICIOUS - a concrete malicious combination, e.g. reads Discord/Minecraft tokens AND sends to a "
@@ -1640,7 +1640,7 @@ class App:
             self.logwin.lift()
             return
         w = self.logwin = tk.Toplevel(self.root, bg=BG)
-        w.title("MCScan - activity log")
+        w.title("MCJarGuard - activity log")
         w.geometry("1000x520")
         bar = tk.Frame(w, bg=BG)
         bar.pack(fill="x", padx=12, pady=10)

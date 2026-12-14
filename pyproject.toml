@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mcscan"
+name = "mcjarguard"
 dynamic = ["version"]
 description = "Static malware scanner for Minecraft mods, plugins and modpacks: finds stealers, RATs and backdoors without running them."
 readme = "README.md"
@@ -25,20 +25,21 @@ dnd = ["tkinterdnd2>=0.4"]
 all = ["yara-python>=4.3", "tkinterdnd2>=0.4"]
 
 [project.scripts]
-mcscan = "mcscan.cli:main"
+mcjarguard = "mcjarguard.cli:main"
+mcscan = "mcjarguard.cli:main"  # old name, kept for existing scripts
 
 [project.gui-scripts]
-mcscan-gui = "mcscan.gui:run"
+mcjarguard-gui = "mcjarguard.gui:run"
 
 [project.urls]
-Homepage = "https://github.com/kagian2/mcscan"
-Issues = "https://github.com/kagian2/mcscan/issues"
+Homepage = "https://github.com/kagian2/mcjarguard"
+Issues = "https://github.com/kagian2/mcjarguard/issues"
 
 [tool.setuptools]
-packages = ["mcscan"]
+packages = ["mcjarguard"]
 
 [tool.setuptools.dynamic]
-version = { attr = "mcscan.VERSION" }
+version = { attr = "mcjarguard.VERSION" }
 
 [tool.setuptools.package-data]
-mcscan = ["assets/*", "yara_rules/*.yar"]
+mcjarguard = ["assets/*", "yara_rules/*.yar"]

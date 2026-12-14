@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+- **Renamed from MCScan to MCJarGuard** (other projects already use the MCScan name). The Python package is now
+  `mcjarguard`, the launcher is `MCJarGuard.bat`, and the `mcscan` command still works as an alias.
+- Settings, cache and quarantine move automatically from `%APPDATA%\MCScan` to `%APPDATA%\MCJarGuard`.
+- Website: new address https://mcjarguard.vercel.app, logo and site name for Google (Organization / WebSite data,
+  favicon, web manifest).
+
 ## 1.2.0
 - Detection: hidden-command backdoors (secret argument + setOp without a permission check), CommandMap injection,
   Telegram exfiltration, account-manager awareness (token sent only to Mojang/Microsoft is not a stealer).
@@ -7,8 +14,8 @@
   CommandMap injection, trust-all TLS + raw HTTP.
 - Regression suite: 29 samples including 4 "looks scary but is legit" traps (alt manager, auto-updater,
   Discord Rich Presence, CommandMap command).
-- `install.bat` installs optional libraries into the same Python that runs MCScan (fixes "YARA not installed" when
-  several Pythons are installed); `MCScan.bat` launcher; clearer YARA error naming the Python in use.
+- `install.bat` installs optional libraries into the same Python that runs MCJarGuard (fixes "YARA not installed" when
+  several Pythons are installed); `MCJarGuard.bat` launcher; clearer YARA error naming the Python in use.
 - New calm, scan-first interface (home → scanning → results) with plain-language explanations.
 
 ## 1.1.0

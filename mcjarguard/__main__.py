@@ -3,5 +3,5 @@ import sys
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-    from mcscan.cli import main
+    from mcjarguard.cli import main
     sys.exit(main())

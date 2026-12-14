@@ -1,4 +1,4 @@
-"""Colour themes for the MCScan GUI (and the HTML report)."""
+"""Colour themes for the MCJarGuard GUI (and the HTML report)."""
 from __future__ import annotations
 
 _DARK_VERDICTS = {"CLEAN": "#3fb950", "LOW RISK": "#58a6ff", "SUSPICIOUS": "#d29922",

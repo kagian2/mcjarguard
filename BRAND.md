@@ -1,7 +1,7 @@
-# MCScan brand
+# MCJarGuard brand
 
 ## Name and voice
-- **MCScan**, written as one word with "MC" and "Scan" both capitalised. In the logo the "Scan" half is set in mint.
+- **MCJarGuard**: one word, capital M, C, J and G. "MC" for Minecraft, "JarGuard" because it guards the Java .jar files that mods and plugins ship as. In the logo the "JarGuard" half is set in mint.
 - Tagline: **Scan your mods before they scan you.**
 - Short description: *Free, open-source malware scanner for Minecraft mods, plugins and modpacks.*
 - Voice: friendly, calm, direct. Talk to players and server owners, not security analysts. Say "steals your
@@ -10,7 +10,7 @@
 
 ## Logo
 The shield (protection) holds an isometric block (Minecraft content) crossed by a scan beam.
-- Files: `mcscan/assets/logo.svg`, `logo-{16..256}.png`, `icon-*.png`, `mcscan.ico`. Regenerate with
+- Files: `mcjarguard/assets/logo.svg`, `logo-{16..256}.png`, `icon-*.png`, `mcjarguard.ico`. Regenerate with
   `python tools/make_logo.py`.
 - Leave clear space of at least half the shield's width around it. Don't recolour, outline, stretch or put it on busy
   photos. On light backgrounds use it as is; the shield carries its own dark interior.
@@ -27,7 +27,7 @@ The shield (protection) holds an isometric block (Minecraft content) crossed by 
 | Sun | `#ffd36b` | focus rings, warnings |
 | Coral | `#ff6b88` | threats only |
 
-The desktop app keeps its own eight themes (`mcscan/themes.py`); Midnight is the default and matches the site.
+The desktop app keeps its own eight themes (`mcjarguard/themes.py`); Midnight is the default and matches the site.
 
 ## Type
 - Display: **Fredoka** (600) for headings and buttons. Its round terminals carry the "bubbly" feel.

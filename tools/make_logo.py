@@ -1,4 +1,4 @@
-"""Render the MCScan logo (shield + scanned block) to mcscan/assets/. Requires Pillow.
+"""Render the MCJarGuard logo (shield + scanned block) to mcjarguard/assets/. Requires Pillow.
 
     python tools/make_logo.py
 """
@@ -7,7 +7,7 @@ import os
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.path.dirname(HERE), "mcscan", "assets")
+OUT = os.path.join(os.path.dirname(HERE), "mcjarguard", "assets")
 S = 1024  # master size; everything is drawn at 4x and downsampled for clean edges
 K = 4
 
@@ -181,7 +181,7 @@ def main():
     for n in (16, 24, 32, 48, 64, 128, 256):
         icon.resize((n, n), Image.LANCZOS).save(os.path.join(OUT, f"icon-{n}.png"))
         mark.resize((n, n), Image.LANCZOS).save(os.path.join(OUT, f"logo-{n}.png"))
-    icon.save(os.path.join(OUT, "mcscan.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128),
+    icon.save(os.path.join(OUT, "mcjarguard.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128),
                                                      (256, 256)])
     sh = shield()
     cx, cy, a, hgt = 512, 470, 168, 190

@@ -1,15 +1,15 @@
 <!--meta
 {"path": "/", "out": "index.html", "priority": "1.0", "changefreq": "weekly",
- "title": "MCScan: free malware scanner for Minecraft mods & plugins",
- "og": "MCScan: scan your Minecraft mods before you play",
- "desc": "Check Minecraft mods, plugins and modpacks for token stealers, RATs, backdoors and loaders. MCScan reads the bytecode without running it and explains the result in plain words. Free and open source.",
- "jsonld": "app"}
+ "title": "MCJarGuard: Minecraft mod & plugin malware scanner (free)",
+ "og": "MCJarGuard: scan your Minecraft mods before you play",
+ "desc": "Free malware scanner for Minecraft Java mods, plugins and modpacks. MCJarGuard finds token stealers, RATs, backdoors and loaders inside .jar files without running them, and explains the result in plain words.",
+ "jsonld": "home"}
 -->
 <div class="wrap">
   <div class="hero">
     <div>
       <h1>Scan your mods <span class="pop">before they scan&nbsp;you.</span></h1>
-      <p class="lede">MCScan opens every .jar and reads its code to see whether a mod or plugin steals accounts, hides a backdoor or downloads something nasty. It never runs the file, and it tells you what it found in plain words.</p>
+      <p class="lede">MCJarGuard opens every .jar and reads its code to see whether a mod or plugin steals accounts, hides a backdoor or downloads something nasty. It never runs the file, and it tells you what it found in plain words.</p>
       <div class="cta">
         <a class="btn" href="{{ROOT}}download/">{{icon:download}}Download for free</a>
         <a class="btn ghost" href="{{REPO}}">{{icon:github}}View on GitHub</a>
@@ -24,7 +24,7 @@
       <div class="shot-frame">
         <picture>
           <source srcset="{{ROOT}}assets/img/app-results.webp" type="image/webp">
-          <img src="{{ROOT}}assets/img/app-results.png" width="1200" height="820" alt="MCScan results screen: 18 threats found, with a list of flagged jars and a plain-language explanation for the selected one" fetchpriority="high">
+          <img src="{{ROOT}}assets/img/app-results.png" width="1200" height="820" alt="MCJarGuard results screen: 18 threats found, with a list of flagged jars and a plain-language explanation for the selected one" fetchpriority="high">
         </picture>
       </div>
       <div class="badge b1"><i>{{icon:alert}}</i><span>Session stealer<small>Sends your token to a Telegram bot</small></span></div>
@@ -43,7 +43,7 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <h2>It knows what Minecraft malware actually does</h2>
-      <p>Most malicious mods look completely normal on the outside. MCScan looks for the behaviour hidden inside them.</p>
+      <p>Most malicious mods look completely normal on the outside. MCJarGuard looks for the behaviour hidden inside them.</p>
     </div>
     <ul class="threats">
       <li class="reveal"><span class="blob t-coral">{{icon:key}}</span><div><h3>Account &amp; session stealers</h3><p>Code that grabs your Minecraft access token, Microsoft login or launcher accounts and sends them to a webhook or bot.</p></div></li>
@@ -62,7 +62,7 @@
   <div class="wrap">
     <div class="sec-head center reveal">
       <h2>Reads the code. Never runs it.</h2>
-      <p>Drop a file or point MCScan at your mods folder. This is what happens next, usually in under a second per jar.</p>
+      <p>Drop a file or point MCJarGuard at your mods folder. This is what happens next, usually in under a second per jar.</p>
     </div>
     <ol class="flow">
       <li class="reveal"><span class="orb">{{icon:folder}}</span><div><h3>Drop</h3><p>Single jars, whole folders, modpacks or your detected Minecraft folders.</p></div></li>
@@ -78,7 +78,7 @@
   <div class="wrap">
     <div class="sec-head reveal">
       <h2>Fewer false alarms, because context matters</h2>
-      <p>Lots of good mods touch your session token or open network connections. MCScan looks at where the data goes before it decides.</p>
+      <p>Lots of good mods touch your session token or open network connections. MCJarGuard looks at where the data goes before it decides.</p>
     </div>
     <div class="compare">
       <div class="case reveal">
@@ -97,7 +97,7 @@
 → https://api.telegram.org/bot…/sendMessage</pre>
       </div>
     </div>
-    <p class="proof reveal">In our test run over <strong>681 popular open-source libraries</strong>, MCScan raised <strong>zero</strong> malware alarms.</p>
+    <p class="proof reveal">In our test run over <strong>681 popular open-source libraries</strong>, MCJarGuard raised <strong>zero</strong> malware alarms.</p>
   </div>
 </section>
 
@@ -107,7 +107,7 @@
       <div class="shot-frame">
         <picture>
           <source srcset="{{ROOT}}assets/img/app-home.webp" type="image/webp">
-          <img src="{{ROOT}}assets/img/app-home.png" width="1200" height="820" loading="lazy" alt="MCScan home screen with a drop area and a 'Scan my Minecraft folders' button">
+          <img src="{{ROOT}}assets/img/app-home.png" width="1200" height="820" loading="lazy" alt="MCJarGuard home screen with a drop area and a 'Scan my Minecraft folders' button">
         </picture>
       </div>
     </div>
@@ -133,6 +133,6 @@
       <h2>Downloaded a mod from a link someone sent you?</h2>
       <p>Check it first. It takes a few seconds and it's free.</p>
     </div>
-    <a class="btn" href="{{ROOT}}download/">{{icon:download}}Get MCScan</a>
+    <a class="btn" href="{{ROOT}}download/">{{icon:download}}Get MCJarGuard</a>
   </div>
 </div>

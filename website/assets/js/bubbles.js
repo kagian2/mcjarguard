@@ -1,4 +1,4 @@
-/* MCScan interactive bubble field.
+/* MCJarGuard interactive bubble field.
    Glossy bubbles drift upward, dodge the pointer, bump into each other and pop when clicked.
    Pauses in background tabs and draws a single still frame under prefers-reduced-motion. */
 (() => {

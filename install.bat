@@ -1,12 +1,12 @@
 @echo off
 setlocal
-title MCScan setup
+title MCJarGuard setup
 cd /d "%~dp0"
 echo.
-echo  MCScan setup - installs the optional libraries (YARA rules, drag and drop)
+echo  MCJarGuard setup - installs the optional libraries (YARA rules, drag and drop)
 echo.
 
-rem Use the same Python that opens MCScan.pyw (the "py" launcher default), else python on PATH.
+rem Use the same Python that opens MCJarGuard.pyw (the "py" launcher default), else python on PATH.
 set "PY="
 py -3 -c "import sys" >nul 2>&1 && set "PY=py -3"
 if not defined PY python -c "import sys" >nul 2>&1 && set "PY=python"
@@ -19,7 +19,7 @@ if not defined PY (
 )
 
 %PY% -c "import sys; assert sys.version_info >= (3, 10)" >nul 2>&1 || (
-  echo  MCScan needs Python 3.10 or newer. Found:
+  echo  MCJarGuard needs Python 3.10 or newer. Found:
   %PY% --version
   pause
   exit /b 1
@@ -41,9 +41,9 @@ echo.
 %PY% -c "import yara; print('  [ok] YARA rules  (yara-python', yara.__version__ + ')')" || echo   [!!] yara-python did not import
 %PY% -c "import tkinterdnd2; print('  [ok] Drag and drop')" || echo   [!!] tkinterdnd2 did not import
 
-rem Remember which Python to use so MCScan.bat and scan.bat match what was installed here.
+rem Remember which Python to use so MCJarGuard.bat and scan.bat match what was installed here.
 > "%~dp0.python" echo %PYEXE%
 echo.
-echo  Done. Start MCScan with MCScan.bat (or double-click MCScan.pyw).
+echo  Done. Start MCJarGuard with MCJarGuard.bat (or double-click MCJarGuard.pyw).
 echo.
 pause

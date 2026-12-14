@@ -1,28 +1,28 @@
 <p align="center">
-  <img src="mcscan/assets/logo-128.png" width="96" height="96" alt="MCScan logo">
+  <img src="mcjarguard/assets/logo-128.png" width="96" height="96" alt="MCJarGuard logo">
 </p>
-<h1 align="center">MCScan</h1>
+<h1 align="center">MCJarGuard</h1>
 <p align="center"><b>Scan your mods before they scan you.</b><br>
 Free, open-source malware scanner for Minecraft mods, plugins and modpacks.<br>
 Finds account stealers, RATs, backdoors and loaders by reading the bytecode, without ever running it.</p>
 
 <p align="center">
-  <a href="https://github.com/kagian2/mcscan/actions/workflows/ci.yml"><img src="https://github.com/kagian2/mcscan/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/kagian2/mcscan/releases/latest"><img src="https://img.shields.io/github/v/release/kagian2/mcscan?color=3ee8b5&label=release" alt="Latest release"></a>
+  <a href="https://github.com/kagian2/mcjarguard/actions/workflows/ci.yml"><img src="https://github.com/kagian2/mcjarguard/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/kagian2/mcjarguard/releases/latest"><img src="https://img.shields.io/github/v/release/kagian2/mcjarguard?color=3ee8b5&label=release" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-3fd0f7" alt="Python 3.10+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffd36b" alt="MIT licence"></a>
 </p>
 
 <p align="center">
-  <a href="https://mcscan.vercel.app/"><b>Website</b></a> ·
-  <a href="https://mcscan.vercel.app/download/"><b>Download</b></a> ·
-  <a href="https://mcscan.vercel.app/how-it-works/">How it works</a> ·
-  <a href="https://mcscan.vercel.app/faq/">FAQ</a>
+  <a href="https://mcjarguard.vercel.app/"><b>Website</b></a> ·
+  <a href="https://mcjarguard.vercel.app/download/"><b>Download</b></a> ·
+  <a href="https://mcjarguard.vercel.app/how-it-works/">How it works</a> ·
+  <a href="https://mcjarguard.vercel.app/faq/">FAQ</a>
 </p>
 
-<p align="center"><img src="docs/images/app-results.png" width="820" alt="MCScan results: a Telegram session stealer flagged with a plain-language explanation"></p>
+<p align="center"><img src="docs/images/app-results.png" width="820" alt="MCJarGuard results: a Telegram session stealer flagged with a plain-language explanation"></p>
 
-## Why MCScan
+## Why MCJarGuard
 - **Behaviour, not keywords.** A verdict needs a harmful *combination*, like reading your session token **and**
   sending it to a bot. Legit look-alikes (alt managers, auto-updaters, Discord Rich Presence) stay clean.
 - **Sees through obfuscation.** A sandboxed bytecode emulator decrypts hidden strings; nested jars, modpacks and
@@ -45,19 +45,19 @@ CurseForge modpacks.
 ## Install
 ```bash
 # app + command line (Windows, macOS, Linux; Python 3.10+)
-python -m pip install "mcscan[all] @ git+https://github.com/kagian2/mcscan"
-mcscan-gui
+python -m pip install "mcjarguard[all] @ git+https://github.com/kagian2/mcjarguard"
+mcjarguard-gui
 ```
-**Windows, no terminal:** download `MCScan.zip` from the [latest release](https://github.com/kagian2/mcscan/releases/latest),
-unzip it, double-click **`install.bat`** once, then **`MCScan.bat`**. See the [download page](https://mcscan.vercel.app/download/).
+**Windows, no terminal:** download `MCJarGuard.zip` from the [latest release](https://github.com/kagian2/mcjarguard/releases/latest),
+unzip it, double-click **`install.bat`** once, then **`MCJarGuard.bat`**. See the [download page](https://mcjarguard.vercel.app/download/).
 
 ## Command line
 ```bash
-mcscan scan ~/.minecraft/mods                       # scan a folder
-mcscan scan plugins/ --min SUSPICIOUS               # only show problems
-mcscan scan mods/ --html report.html --json report.json
-mcscan locations                                    # detected Minecraft folders
-mcscan sigs info                                    # signature database
+mcjarguard scan ~/.minecraft/mods                       # scan a folder
+mcjarguard scan plugins/ --min SUSPICIOUS               # only show problems
+mcjarguard scan mods/ --html report.html --json report.json
+mcjarguard locations                                    # detected Minecraft folders
+mcjarguard sigs info                                    # signature database
 ```
 The exit code is non-zero when malware is found, so you can gate a server deploy or CI job on it.
 
@@ -79,12 +79,12 @@ The exit code is non-zero when malware is found, so you can gate a server deploy
      download + exec.
    - Infector = enumerates jars and rewrites them with ASM/Javassist.
 5. **Known IOCs**: fractureiser/nekoclient, Skyrage, Thicc Industries, and more. Add your own in
-   `%APPDATA%\MCScan\signatures.json` (`strings`, `sha256`, `allow_sha256`).
+   `%APPDATA%\MCJarGuard\signatures.json` (`strings`, `sha256`, `allow_sha256`).
 6. **False-positive control**: word-boundary matching, down-weighting of shaded libraries, special handling for
    vanilla game jars, and a score that can't exceed SUSPICIOUS without a concrete malicious combination.
 
 ### Deep analysis (on by default; `--fast` to disable)
-- **Bytecode emulator** (`mcscan/emulator.py`): a sandboxed pure-Python JVM interpreter (ints/longs, arrays, String,
+- **Bytecode emulator** (`mcjarguard/emulator.py`): a sandboxed pure-Python JVM interpreter (ints/longs, arrays, String,
   StringBuilder, Base64, switch, field/static state) that runs a class's own inline string-decryption loops and
   `<clinit>` and recovers the plain strings (session-token JSON, C2 URLs, contract addresses, dropper paths). It never
   runs anything natively, never touches files/network/reflection, and every run has an instruction budget.
@@ -108,9 +108,9 @@ The exit code is non-zero when malware is found, so you can gate a server deploy
 ### Malware database
 - 7 named families (Fractureiser, Skyrage, Thicc Industries, Ratty, Adwind/jRAT, STRRAT, ...) plus 20 behaviour
   families (`Generic.MC.SessionStealer`, `Generic.Plugin.ForceOP`, `Generic.CryptoClipper`, `Vuln.BleedingPipe`, ...).
-- `python -m mcscan sigs info|import <csv/txt>|feed <https-url>|refresh`. Import works with MalwareBazaar CSV
-  exports and plain SHA-256 lists. Feeds are MCScan JSON or hash lists, and can never add allowlist entries.
-- YARA: `pip install yara-python`. Bundled rules are in `mcscan/yara_rules/`; add your own to `%APPDATA%\MCScan\yara\`.
+- `python -m mcjarguard sigs info|import <csv/txt>|feed <https-url>|refresh`. Import works with MalwareBazaar CSV
+  exports and plain SHA-256 lists. Feeds are MCJarGuard JSON or hash lists, and can never add allowlist entries.
+- YARA: `pip install yara-python`. Bundled rules are in `mcjarguard/yara_rules/`; add your own to `%APPDATA%\MCJarGuard\yara\`.
   Rules with `meta: family = "..."` count as known malware.
 
 ## Accuracy and tests
@@ -132,5 +132,5 @@ The project site lives in `website/` and deploys to GitHub Pages via `.github/wo
 `python tools/build_site.py --serve` previews it locally. See [docs/WEBSITE.md](docs/WEBSITE.md) for Google Search Console setup.
 
 ---
-MCScan is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.
+MCJarGuard is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.
 It complements, and does not replace, a full antivirus. [MIT licence](LICENSE).

@@ -1,8 +1,8 @@
 <!--meta
 {"path": "/faq/", "out": "faq/index.html", "priority": "0.7", "changefreq": "monthly",
- "title": "MCScan FAQ: Minecraft mod malware questions",
- "og": "MCScan FAQ",
- "desc": "Answers about MCScan and Minecraft mod malware: is it safe, does it upload files, what to do if a mod is flagged, and whether it replaces an antivirus.",
+ "title": "MCJarGuard FAQ: Minecraft mod malware questions",
+ "og": "MCJarGuard FAQ",
+ "desc": "Answers about MCJarGuard and Minecraft mod malware: is it safe, does it upload files, what to do if a mod is flagged, and whether it replaces an antivirus.",
  "jsonld": "faq"}
 -->
 <div class="wrap">
@@ -11,14 +11,14 @@
     <p>Can't find yours? <a href="{{REPO}}/issues/new/choose">Ask on GitHub</a>.</p>
   </div>
   <div class="faq">
-    <details open><summary>Is it safe to scan a mod I think is malware?</summary><div class="ans"><p>Yes. MCScan never runs the file. It reads the jar as data, the way an archive tool would. Just don't start Minecraft or your server with the mod installed until you've checked it.</p></div></details>
-    <details><summary>Does MCScan upload my files?</summary><div class="ans"><p>No. Scanning happens entirely on your computer and works offline. The optional "Check on Modrinth" action sends only the file's SHA-1 hash, and signature updates download a rules file. Neither sends your files.</p></div></details>
+    <details open><summary>Is it safe to scan a mod I think is malware?</summary><div class="ans"><p>Yes. MCJarGuard never runs the file. It reads the jar as data, the way an archive tool would. Just don't start Minecraft or your server with the mod installed until you've checked it.</p></div></details>
+    <details><summary>Does MCJarGuard upload my files?</summary><div class="ans"><p>No. Scanning happens entirely on your computer and works offline. The optional "Check on Modrinth" action sends only the file's SHA-1 hash, and signature updates download a rules file. Neither sends your files.</p></div></details>
     <details><summary>A mod I trust was flagged. What now?</summary><div class="ans"><p>Open the details to see why. "Low risk" and "Suspicious" mean the mod has capabilities worth knowing about, not that it's malware. If you downloaded it from the official Modrinth, CurseForge or GitHub page and it's still marked malicious, please <a href="{{REPO}}/issues/new/choose">report a false alarm</a>.</p></div></details>
-    <details><summary>MCScan found malware. What should I do?</summary><div class="ans"><p>Quarantine it from the app. If the game or server ever ran with it, change your Microsoft and Discord passwords, sign out of all sessions, and run a full antivirus scan of your PC. Then scan your other mods, because malware often comes in groups.</p></div></details>
-    <details><summary>Does it replace my antivirus?</summary><div class="ans"><p>No. MCScan specialises in Minecraft content, where general antivirus tools often miss brand-new stealers. Use both.</p></div></details>
+    <details><summary>MCJarGuard found malware. What should I do?</summary><div class="ans"><p>Quarantine it from the app. If the game or server ever ran with it, change your Microsoft and Discord passwords, sign out of all sessions, and run a full antivirus scan of your PC. Then scan your other mods, because malware often comes in groups.</p></div></details>
+    <details><summary>Does it replace my antivirus?</summary><div class="ans"><p>No. MCJarGuard specialises in Minecraft content, where general antivirus tools often miss brand-new stealers. Use both.</p></div></details>
     <details><summary>Which mod loaders and servers does it support?</summary><div class="ans"><p>Fabric, Forge, NeoForge and Quilt mods; Spigot, Paper, Folia, BungeeCord and Velocity plugins; Skript scripts; and Modrinth and CurseForge modpacks, including jars nested inside other jars.</p></div></details>
     <details><summary>Can it catch malware that's never been seen before?</summary><div class="ans"><p>Often, yes. Most of its detection is based on behaviour, like reading your session token and sending it to a bot, rather than on lists of known files. No scanner catches everything, so stay careful with mods from unofficial sources.</p></div></details>
-    <details><summary>Is MCScan free?</summary><div class="ans"><p>Yes, free and open source under the MIT licence. You can read every rule it uses on GitHub.</p></div></details>
-    <details><summary>Is MCScan made by Mojang or Microsoft?</summary><div class="ans"><p>No. It's an independent community project and isn't affiliated with Mojang or Microsoft.</p></div></details>
+    <details><summary>Is MCJarGuard free?</summary><div class="ans"><p>Yes, free and open source under the MIT licence. You can read every rule it uses on GitHub.</p></div></details>
+    <details><summary>Is MCJarGuard made by Mojang or Microsoft?</summary><div class="ans"><p>No. It's an independent community project and isn't affiliated with Mojang or Microsoft.</p></div></details>
   </div>
 </div>

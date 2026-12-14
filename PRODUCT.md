@@ -1,4 +1,4 @@
-# MCScan — product context
+# MCJarGuard — product context
 
 ## What it is
 A desktop malware scanner for Minecraft mods, plugins and modpacks (stealers, RATs, backdoors, loaders).

@@ -1,4 +1,4 @@
-// INERT TEST SAMPLE for MCScan regression tests - compiled and scanned only, never run.
+// INERT TEST SAMPLE for MCJarGuard regression tests - compiled and scanned only, never run.
 package io.alts;
 import java.net.*;
 import java.io.*;

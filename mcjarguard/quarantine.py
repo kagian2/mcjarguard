@@ -22,9 +22,16 @@ def _index_path() -> str:
 def load_index() -> list[dict]:
     try:
         with open(_index_path(), encoding="utf-8") as f:
-            return json.load(f)
+            idx = json.load(f)
     except (OSError, ValueError):
         return []
+    # entries written before the data folder moved: re-point them at the current quarantine folder
+    for e in idx:
+        if not os.path.exists(e.get("stored", "")):
+            moved = os.path.join(qdir(), os.path.basename(e.get("stored", "")))
+            if os.path.exists(moved):
+                e["stored"] = moved
+    return idx
 
 
 def _save(idx: list[dict]) -> None:
