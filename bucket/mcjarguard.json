@@ -1,11 +1,11 @@
 {
-    "version": "1.4.0",
+    "version": "1.5.0",
     "description": "Malware scanner for Minecraft mods, plugins and modpacks: finds token stealers, RATs and backdoors in .jar files without running them.",
     "homepage": "https://mcjarguard.vercel.app/",
     "license": "MIT",
     "depends": "python",
-    "url": "https://github.com/kagian2/mcjarguard/releases/download/v1.4.0/MCJarGuard.zip",
-    "hash": "20dc9579c8c30903f3169827c39e278aeebc237629dd2987cfc8c92b6fec5f5a",
+    "url": "https://github.com/kagian2/mcjarguard/releases/download/v1.5.0/MCJarGuard.zip",
+    "hash": "6eba76af6251d4ede7c1d5dc1465ac948777f297166ab669dec47c925384c108",
     "extract_dir": "MCJarGuard",
     "post_install": [
         "python -m pip install --disable-pip-version-check --quiet -r \"$dir\\requirements.txt\"",
