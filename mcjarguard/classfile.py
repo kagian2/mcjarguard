@@ -81,7 +81,8 @@ class MethodInfo:
 class ClassInfo:
     __slots__ = ("name", "super_name", "interfaces", "access", "major", "strings", "utf8",
                  "method_refs", "field_refs", "class_refs", "methods", "fields",
-                 "built_strings", "indy_count", "string_ctor_bytes", "walked", "_cp", "_cpt", "emulated")
+                 "built_strings", "indy_count", "string_ctor_bytes", "walked", "_cp", "_cpt", "emulated",
+                 "_indy", "_bsm")
 
     def __init__(self):
         self.name = ""
@@ -102,6 +103,8 @@ class ClassInfo:
         self.walked = False
         self._cpt: dict[int, int] = {}   # cp index -> tag (for ldc typing in the emulator)
         self.emulated = False
+        self._indy: dict[int, tuple[int, str, str]] = {}   # cp index -> (bootstrap index, name, descriptor)
+        self._bsm: list[tuple[tuple, list]] = []            # bootstrap methods: ((owner, name), [static args])
 
     # -- bytecode analysis -------------------------------------------------
     def walk_code(self) -> None:
@@ -121,8 +124,18 @@ class ClassInfo:
 
 
 def _decode_utf8(raw: bytes) -> str:
+    """Class files use *modified* UTF-8: NUL is C0 80 and characters above U+FFFF are CESU-8 surrogate pairs.
+    Obfuscators' encrypted strings are full of both, so decode them exactly."""
     try:
         return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    try:
+        s = raw.replace(b"\xc0\x80", b"\x00").decode("utf-8", errors="surrogatepass")
+        try:
+            return s.encode("utf-16", "surrogatepass").decode("utf-16")
+        except UnicodeDecodeError:
+            return s   # lone surrogates: keep them as code units, like the JVM does
     except UnicodeDecodeError:
         return raw.decode("utf-8", errors="replace")
 
@@ -216,6 +229,9 @@ def parse_class(data: bytes) -> ClassInfo:
             resolved[idx] = e[1]
         elif tag == INVOKEDYNAMIC:
             ci.indy_count += 1
+            nt = cp[e[2]] if 0 < e[2] < count else None
+            if nt and nt[0] == NAMETYPE:
+                ci._indy[idx] = (e[1], utf(nt[1]), utf(nt[2]))
     ci._cp = resolved
     ci._cpt = {idx: cp[idx][0] for idx in range(1, count) if cp[idx] and cp[idx][0] in
                (STRING, CLASS, INTEGER, LONG, FLOAT, DOUBLE, METHODTYPE, METHODHANDLE, DYNAMIC)}
@@ -254,6 +270,23 @@ def parse_class(data: bytes) -> ClassInfo:
                     code = data[pos + 14:pos + 14 + clen]
                 pos += 6 + alen
             ci.methods.append(MethodInfo(utf(ni), utf(di), acc, code))
+        # class attributes: BootstrapMethods (needed to emulate Java 9+ string concatenation)
+        acount = _U2.unpack_from(data, pos)[0]
+        pos += 2
+        for _ in range(acount):
+            aname = utf(_U2.unpack_from(data, pos)[0])
+            alen = _U4.unpack_from(data, pos + 2)[0]
+            if aname == "BootstrapMethods" and ci._indy:
+                q = pos + 6
+                for _ in range(_U2.unpack_from(data, q)[0]):
+                    mh, nargs = _U2.unpack_from(data, q + 2)[0], _U2.unpack_from(data, q + 4)[0]
+                    args = [_U2.unpack_from(data, q + 6 + 2 * k)[0] for k in range(nargs)]
+                    q += 4 + 2 * nargs
+                    h = cp[mh] if 0 < mh < count else None
+                    target = resolved[h[2]] if h and h[0] == METHODHANDLE and 0 < h[2] < count else None
+                    ci._bsm.append((target[:2] if isinstance(target, tuple) else ("?", "?"),
+                                    [resolved[a] if 0 < a < count else None for a in args]))
+            pos += 6 + alen
     except struct.error:
         pass  # truncated tail: constant pool info is still valuable
     return ci

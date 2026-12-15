@@ -49,6 +49,10 @@ ICONS = {
     "folder": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/>',
     "layers": '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
     "unlock": '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.7-1.5"/><path d="M12 15v2"/>',
+    "bell": '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/>',
+    "play": '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5v-7Z"/>',
+    "history": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+    "mouse": '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
     "link": '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 }
 
@@ -94,6 +98,78 @@ def jsonld(kind, site, repo, page):
     return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
 
 
+def bundle_engine():
+    """The browser scanner (/scan/) runs the real engine on Pyodide: ship its pure-Python modules as a zip."""
+    import zipfile
+    os.makedirs(os.path.join(OUT, "scan"), exist_ok=True)
+    pkg = os.path.join(ROOT, "mcjarguard")
+    mods = ["__init__", "engine", "classfile", "emulator", "deep", "rules", "families", "aes"]
+    with zipfile.ZipFile(os.path.join(OUT, "scan", "engine.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+        for m in mods:
+            z.write(os.path.join(pkg, m + ".py"), f"mcjarguard/{m}.py")
+
+
+def malware_pages():
+    """Generate /malware/ and one page per family from website/src/malware.json."""
+    data = json.load(open(os.path.join(SRC, "malware.json"), encoding="utf-8"))
+    src = os.path.join(SRC, "malware.json")
+    e = lambda t: escape(t, {'"': "&quot;"})
+    out = []
+    cards = []
+    for d in data:
+        li = lambda items: "".join(f"<li>{e(x)}</li>" for x in items)
+        refs = "".join(f'<li><a href="{e(u)}" rel="noopener">{e(t)}</a></li>' for t, u in d.get("refs", []))
+        body = f"""<div class="wrap">
+  <div class="doc-hero">
+    <p class="crumbs"><a href="{{{{ROOT}}}}malware/">Malware guide</a> / {e(d["kind"])}</p>
+    <h1>{e(d["name"])}</h1>
+    <p>{e(d["lede"])}</p>
+    <p class="tags"><span class="tag">{e(d["type"])}</span></p>
+  </div>
+  <div class="doc">
+    <h2>What it is</h2>
+    <p>{e(d["what"])}</p>
+    <h2>What it does</h2>
+    <ul>{li(d["does"])}</ul>
+    <h2>How it spreads</h2>
+    <p>{e(d["spread"])}</p>
+    <h2>Signs you may have it</h2>
+    <ul>{li(d["signs"])}</ul>
+    <h2>How MCJarGuard detects it</h2>
+    <p>{e(d["detect"])}</p>
+    <h2>If you ran it</h2>
+    <ol>{li(d["cleanup"])}</ol>
+    {"<h2>Further reading</h2><ul>" + refs + "</ul>" if refs else ""}
+    <div class="cta-row"><a class="btn" href="{{{{ROOT}}}}scan/">{{{{icon:shield}}}}Scan a mod now</a>
+    <a class="btn ghost" href="{{{{ROOT}}}}download/">{{{{icon:download}}}}Get the app</a></div>
+  </div>
+</div>
+"""
+        title = f"{d['name']}: Minecraft malware explained"
+        out.append((f"malware/{d['slug']}", src, {
+            "path": f"/malware/{d['slug']}/", "out": f"malware/{d['slug']}/index.html", "priority": "0.6",
+            "changefreq": "monthly", "title": title[:70], "og": title, "desc": d["lede"][:158],
+            "jsonld": "article", "body": body}))
+        cards.append(f"""<li><a href="{{{{ROOT}}}}malware/{d['slug']}/"><span class="tag">{e(d['kind'])}</span>
+<h2>{e(d['name'])}</h2><p>{e(d['lede'])}</p></a></li>""")
+    index = f"""<div class="wrap">
+  <div class="doc-hero">
+    <h1>Minecraft malware guide</h1>
+    <p>What the malware hidden in Minecraft mods and plugins actually does, how to tell if you have it, and what to do next.</p>
+  </div>
+  <ul class="mw-grid">{"".join(cards)}</ul>
+</div>
+"""
+    out.append(("malware/index", src, {
+        "path": "/malware/", "out": "malware/index.html", "priority": "0.8", "changefreq": "monthly",
+        "title": "Minecraft malware guide: stealers, backdoors, RATs",
+        "og": "Minecraft malware guide",
+        "desc": "Plain-language guide to Minecraft mod and plugin malware: session stealers, token grabbers, plugin "
+                "backdoors, fractureiser, loaders and RATs. Signs, detection and cleanup.",
+        "jsonld": "article", "body": index}))
+    return out
+
+
 def last_modified(path):
     try:
         out = subprocess.run(["git", "log", "-1", "--format=%cs", "--", path], cwd=ROOT,
@@ -112,18 +188,26 @@ def build(site, repo, gsc=None):
     shutil.copytree(ASSETS, os.path.join(OUT, "assets"))
     layout = open(os.path.join(SRC, "_layout.html"), encoding="utf-8").read()
     entries = []
+    pages = []
     for fn in sorted(os.listdir(os.path.join(SRC, "pages"))):
         src = os.path.join(SRC, "pages", fn)
         raw = open(src, encoding="utf-8").read()
         m = re.match(r"<!--meta\s*(\{.*?\})\s*-->\s*", raw, re.S)
         page = json.loads(m.group(1))
         page["body"] = raw[m.end():]
+        pages.append((fn, src, page))
+    pages += malware_pages()
+    bundle_engine()
+    for fn, src, page in pages:
         depth = page["out"].count("/")
         root = base_path if page.get("absolute") else ("../" * depth or "./")
         html = layout.replace("{{CONTENT}}", page["body"])
-        cur = {"how": "/how-it-works/", "faq": "/faq/"}
+        cur = {"how": "/how-it-works/", "faq": "/faq/", "scan": "/scan/", "malware": "/malware/"}
         for k, p in cur.items():
-            html = html.replace("{{CUR_%s}}" % k, ' aria-current="page"' if page["path"] == p else "")
+            on = page["path"] == p or (k == "malware" and page["path"].startswith(p))
+            html = html.replace("{{CUR_%s}}" % k, ' aria-current="page"' if on else "")
+        html = html.replace("{{SCRIPTS}}", "".join(
+            f'<script src="{{{{ROOT}}}}assets/js/{js}?v={{{{VERSION}}}}" defer></script>\n' for js in page.get("scripts", [])))
         html = (html.replace("{{JSONLD}}", jsonld(page.get("jsonld"), site, repo, page))
                 .replace("{{GSC}}", f'<meta name="google-site-verification" content="{escape(gsc)}">\n' if gsc else "")
                 .replace("{{ROBOTS}}", "noindex" if page.get("noindex") else "index, follow, max-image-preview:large")

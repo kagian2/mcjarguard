@@ -32,7 +32,9 @@ python tests/test_engine.py     # must stay 100% green
 | `mcjarguard/engine.py` | Archive walking, correlation and verdicts |
 | `mcjarguard/yara_rules/` | Bundled YARA rules |
 | `mcjarguard/gui.py`, `mcjarguard/themes.py` | Desktop app |
-| `website/` | Project website (GitHub Pages) |
+| `website/` | Project website (Vercel, mirrored on GitHub Pages) |
+| `signatures/` | Community signatures every install downloads daily (run `tools/sign_feed.py` after editing) |
+| `bucket/` | Scoop manifest (updated by `tools/make_release.py`) |
 
 ## Pull requests
 Keep them focused, describe the behaviour you detect or fix, and paste the `tests/test_engine.py` summary.

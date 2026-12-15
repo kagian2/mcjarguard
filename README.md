@@ -29,7 +29,13 @@ Finds account stealers, RATs, backdoors and loaders by reading the bytecode, wit
   classes disguised as images are all unpacked.
 - **Plain answers.** One button scans your Minecraft, launcher and server folders. You get a short list of what
   needs attention, why, and what to do. Technical details are one click away.
-- **Private and safe.** Nothing is executed and nothing is uploaded. Works offline.
+- **Official-file check.** Hashes are looked up on Modrinth (and CurseForge, MalwareBazaar, VirusTotal with your own
+  free keys), so a tampered re-upload or known malware sample stands out. Only hashes are sent.
+- **Stays on.** Background protection in the tray, a pre-launch check for Prism / MultiMC / ATLauncher / Modrinth App,
+  "Scan with MCJarGuard" in Explorer, scan history with what changed, and daily signature updates.
+- **Private and safe.** Nothing is executed and no file is uploaded. Scanning works offline.
+- **No install needed for one file:** [scan it in your browser](https://mcjarguard.vercel.app/scan/). The same engine
+  runs locally via WebAssembly.
 
 | Catches | Examples |
 |---|---|
@@ -51,6 +57,12 @@ mcjarguard-gui
 **Windows, no terminal:** download `MCJarGuard.zip` from the [latest release](https://github.com/kagian2/mcjarguard/releases/latest),
 unzip it, double-click **`install.bat`** once, then **`MCJarGuard.bat`**. See the [download page](https://mcjarguard.vercel.app/download/).
 
+**Scoop:**
+```powershell
+scoop bucket add mcjarguard https://github.com/kagian2/mcjarguard
+scoop install mcjarguard
+```
+
 ## Command line
 ```bash
 mcjarguard scan ~/.minecraft/mods                       # scan a folder
@@ -58,6 +70,11 @@ mcjarguard scan plugins/ --min SUSPICIOUS               # only show problems
 mcjarguard scan mods/ --html report.html --json report.json
 mcjarguard locations                                    # detected Minecraft folders
 mcjarguard sigs info                                    # signature database
+mcjarguard sigs update                                  # latest community signatures
+mcjarguard history                                      # past scans and what changed
+mcjarguard watch                                        # background protection (tray icon)
+mcjarguard prelaunch                                    # launcher hook: exit 1 if the instance has malware
+mcjarguard scan mods/ --offline                         # skip online hash lookups
 ```
 The exit code is non-zero when malware is found, so you can gate a server deploy or CI job on it.
 
@@ -85,7 +102,8 @@ The exit code is non-zero when malware is found, so you can gate a server deploy
 
 ### Deep analysis (on by default; `--fast` to disable)
 - **Bytecode emulator** (`mcjarguard/emulator.py`): a sandboxed pure-Python JVM interpreter (ints/longs, arrays, String,
-  StringBuilder, Base64, switch, field/static state) that runs a class's own inline string-decryption loops and
+  StringBuilder, Base64, switch, field/static state, Java 9+ `invokedynamic` string concatenation, stack-trace keyed
+  decryptors in the style of Allatori, and AES-ECB/CBC with `MessageDigest`-derived keys) that runs a class's own inline string-decryption loops and
   `<clinit>` and recovers the plain strings (session-token JSON, C2 URLs, contract addresses, dropper paths). It never
   runs anything natively, never touches files/network/reflection, and every run has an instruction budget.
 - **Modern MC RAT behaviours**: blockchain smart-contract C2 (EtherHiding), Python second stages, self-relaunch in a
@@ -110,12 +128,14 @@ The exit code is non-zero when malware is found, so you can gate a server deploy
   families (`Generic.MC.SessionStealer`, `Generic.Plugin.ForceOP`, `Generic.CryptoClipper`, `Vuln.BleedingPipe`, ...).
 - `python -m mcjarguard sigs info|import <csv/txt>|feed <https-url>|refresh`. Import works with MalwareBazaar CSV
   exports and plain SHA-256 lists. Feeds are MCJarGuard JSON or hash lists, and can never add allowlist entries.
+- **Community signatures** (`signatures/` in this repo) are downloaded daily by every install and checked against
+  `signatures/manifest.json`; they can only add detections. Run `python tools/sign_feed.py` after editing them.
 - YARA: `pip install yara-python`. Bundled rules are in `mcjarguard/yara_rules/`; add your own to `%APPDATA%\MCJarGuard\yara\`.
   Rules with `meta: family = "..."` count as known malware.
 
 ## Accuracy and tests
-`tests/test_engine.py` builds 29 tiny, **inert** Java samples (never run) and checks every verdict: 21 malicious /
-vulnerable patterns that must be caught and 8 clean ones, including four "looks scary but is legit" traps. New rules
+`tests/test_engine.py` builds 32 tiny, **inert** Java samples (never run) and checks every verdict: 24 malicious /
+vulnerable patterns (including AES-, stack-trace- and `invokedynamic`-obfuscated stealers) that must be caught and 8 clean ones, including four "looks scary but is legit" traps. New rules
 are also checked against real-world jars; the current release raised **zero** alarms on 681 popular open-source
 libraries.
 ```bash

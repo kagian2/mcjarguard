@@ -12,7 +12,7 @@
       <p class="lede">MCJarGuard opens every .jar and reads its code to see whether a mod or plugin steals accounts, hides a backdoor or downloads something nasty. It never runs the file, and it tells you what it found in plain words.</p>
       <div class="cta">
         <a class="btn" href="{{ROOT}}download/">{{icon:download}}Download for free</a>
-        <a class="btn ghost" href="{{REPO}}">{{icon:github}}View on GitHub</a>
+        <a class="btn ghost" href="{{ROOT}}scan/">{{icon:shield}}Scan a mod online</a>
       </div>
       <p class="fine">
         <span>{{icon:check}}Windows, macOS &amp; Linux</span>
@@ -115,12 +115,29 @@
       <h2>One button. A clear answer.</h2>
       <p style="color:var(--soft);font-size:1.15rem">The app finds your Minecraft, launcher and server folders by itself. Press scan, and you get a short list of what needs attention.</p>
       <ul class="ticks">
-        <li>{{icon:check}}<span><strong>Nothing leaves your PC.</strong> Files are checked locally. The optional Modrinth lookup sends only a file hash.</span></li>
+        <li>{{icon:check}}<span><strong>Nothing leaves your PC.</strong> Files are checked locally. Online checks against Modrinth and malware databases send only file hashes.</span></li>
         <li>{{icon:check}}<span><strong>Quarantine, not delete.</strong> Flagged files are moved somewhere safe and can be restored.</span></li>
         <li>{{icon:check}}<span><strong>Plain words first.</strong> Technical details, JSON and HTML reports are one click away when you need them.</span></li>
         <li>{{icon:check}}<span><strong>Eight themes,</strong> from Midnight to Daylight and High contrast.</span></li>
       </ul>
     </div>
+  </div>
+</section>
+
+<section id="protect">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <h2>Protection that stays on</h2>
+      <p>Scanning once is good. Never having to remember is better.</p>
+    </div>
+    <ul class="threats">
+      <li class="reveal"><span class="blob t-mint">{{icon:bell}}</span><div><h3>Background protection</h3><p>A tray icon checks every jar that lands in your mods, plugins or Downloads folder, and warns you before Minecraft ever loads it.</p></div></li>
+      <li class="reveal"><span class="blob t-aqua">{{icon:play}}</span><div><h3>Checks when you press Play</h3><p>Add one command to Prism, MultiMC, ATLauncher or the Modrinth App, and a malicious mod stops the launch.</p></div></li>
+      <li class="reveal"><span class="blob t-sun">{{icon:check}}</span><div><h3>Official-file check</h3><p>Confirms a jar is byte-for-byte the file its author published on Modrinth or CurseForge, so tampered re-uploads stand out.</p></div></li>
+      <li class="reveal"><span class="blob t-coral">{{icon:history}}</span><div><h3>Scan history</h3><p>See what changed since last time: new mods, updated files and anything newly flagged.</p></div></li>
+      <li class="reveal"><span class="blob t-aqua">{{icon:mouse}}</span><div><h3>Right-click to scan</h3><p>"Scan with MCJarGuard" on any jar, modpack or folder in Explorer.</p></div></li>
+      <li class="reveal"><span class="blob t-mint">{{icon:download}}</span><div><h3>Daily signature updates</h3><p>New detections arrive automatically, without reinstalling.</p></div></li>
+    </ul>
   </div>
 </section>
 
@@ -131,8 +148,8 @@
     <span class="bub" style="width:36px;height:36px;right:16%;bottom:90px"></span>
     <div>
       <h2>Downloaded a mod from a link someone sent you?</h2>
-      <p>Check it first. It takes a few seconds and it's free.</p>
+      <p>Check it first, right in your browser. It takes a few seconds and the file never leaves your PC.</p>
     </div>
-    <a class="btn" href="{{ROOT}}download/">{{icon:download}}Get MCJarGuard</a>
+    <a class="btn" href="{{ROOT}}scan/">{{icon:shield}}Scan it now</a>
   </div>
 </div>

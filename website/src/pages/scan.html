@@ -1,0 +1,32 @@
+<!--meta
+{"path": "/scan/", "out": "scan/index.html", "priority": "0.9", "changefreq": "monthly",
+ "title": "Scan a Minecraft mod for malware online (free, nothing uploaded)",
+ "og": "Scan a Minecraft mod for malware in your browser",
+ "desc": "Check a Minecraft mod, plugin or modpack for malware right in your browser. MCJarGuard's scanner runs on your own computer: the file is never uploaded.",
+ "jsonld": "app", "scripts": ["scan.js"]}
+-->
+<div class="wrap">
+  <div class="doc-hero">
+    <h1>Scan a mod in your browser</h1>
+    <p>Drop a <code>.jar</code>, <code>.mrpack</code> or modpack <code>.zip</code>. The full MCJarGuard engine runs right here on your computer: <strong>your file is never uploaded</strong>.</p>
+  </div>
+  <div class="scanner" data-scanner data-root="{{ROOT}}" data-v="{{VERSION}}">
+    <label class="drop">
+      <input type="file" multiple accept=".jar,.zip,.mrpack,.litemod,.class,.sk,.disabled">
+      <span class="drop-icon">{{icon:shield}}</span>
+      <span class="drop-title">Drop mods here</span>
+      <span class="drop-sub">or click to choose files</span>
+    </label>
+    <p class="scan-state" role="status" aria-live="polite">The scanner loads when you drop your first file.</p>
+    <ol class="results" aria-live="polite"></ol>
+  </div>
+  <div class="doc scan-notes">
+    <h2>What the browser scanner does</h2>
+    <ul>
+      <li>Reads every class in the jar, including jars nested inside jars, and recovers encrypted strings with the same sandboxed emulator as the desktop app.</li>
+      <li>Checks whether the file is byte-identical to a version published on Modrinth. Only the file's SHA-1 hash is sent for that check.</li>
+      <li>Never runs the mod. It's safe to drop a file you already think is malware.</li>
+    </ul>
+    <p>For a whole <code>mods</code> folder, background protection, launcher checks and YARA rules, <a href="{{ROOT}}download/">get the desktop app</a>. It's free too.</p>
+  </div>
+</div>

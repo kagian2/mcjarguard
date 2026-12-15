@@ -24,6 +24,9 @@
         <li>Double-click <code>install.bat</code>. It installs YARA rule support and drag-and-drop into the right Python.</li>
         <li>Double-click <code>MCJarGuard.bat</code> and press <strong>Scan my Minecraft folders</strong>.</li>
       </ol>
+      <p>Use <a href="https://scoop.sh">Scoop</a>? One command installs Python, MCJarGuard and a Start menu shortcut:</p>
+      <div class="copy"><pre>scoop bucket add mcjarguard {{REPO}}
+scoop install mcjarguard</pre></div>
       <p>Have several Python versions? <code>install.bat</code> remembers the one it set up, and <code>MCJarGuard.bat</code> and <code>scan.bat</code> use that same one.</p>
     </div>
 
@@ -46,8 +49,17 @@ python -m mcjarguard gui</pre></div>
     <div class="copy"><pre>mcjarguard scan ~/.minecraft/mods                 # scan a folder
 mcjarguard scan plugins/ --min SUSPICIOUS        # only show problems
 mcjarguard scan mods/ --html report.html --json report.json
-mcjarguard locations                             # list detected Minecraft folders</pre></div>
+mcjarguard locations                             # list detected Minecraft folders
+mcjarguard history                               # what changed since earlier scans
+mcjarguard sigs update                           # download the latest signatures
+mcjarguard watch                                 # background protection (tray icon)</pre></div>
     <p>The exit code is non-zero when something malicious is found, so you can block a deploy on it.</p>
+
+    <h2>Turn on protection</h2>
+    <p>In the app, open <strong>Tools &gt; Protection</strong> to switch on background protection, add "Scan with MCJarGuard" to the right-click menu, and get the pre-launch command for your launcher. Under <strong>Tools &gt; Settings</strong> you can add free CurseForge, MalwareBazaar and VirusTotal keys for extra online checks.</p>
+
+    <h2>Just one file?</h2>
+    <p>You don't have to install anything: <a href="{{ROOT}}scan/">scan it in your browser</a>.</p>
 
     <h2>Check the download</h2>
     <p>Only download MCJarGuard from this site or <a href="{{REPO}}">its GitHub repository</a>. Each release lists SHA-256 checksums so you can confirm your copy is the real one.</p>

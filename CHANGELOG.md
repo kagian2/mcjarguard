@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0
+- **Deeper deobfuscation:** the emulator now handles Java 9+ `invokedynamic` string concatenation, Allatori-style
+  stack-trace keyed string encryption, AES (ECB/CBC) strings with `MessageDigest`-derived keys, modified UTF-8
+  constants, and more `String` / `Integer` / Base64 APIs. Session-token getters looked up by Mojang name through
+  reflection are recognised. Three new obfuscated stealer samples (32 in total), still 0 alarms on 681 clean jars.
+- **Official-file check:** hashes are looked up on Modrinth; with your own free keys also CurseForge (fingerprint),
+  MalwareBazaar and VirusTotal. Verified originals soften borderline verdicts; known malware becomes Malicious.
+- **Signature auto-update:** community signatures (`signatures/`) download daily, verified against a manifest.
+- **Background protection:** tray icon that checks new jars in mods, plugins and Downloads folders (`watch`).
+- **Launcher integration:** `prelaunch` hook for Prism, MultiMC, PolyMC, ATLauncher and the Modrinth App.
+- **Explorer right-click menu**, **scan history with diffs**, **in-app update check**, **Report a wrong result**
+  button that opens a prefilled GitHub issue, and a Settings window.
+- **Scoop** package (`scoop bucket add mcjarguard https://github.com/kagian2/mcjarguard`).
+- Website: scan a mod in the browser (engine on Pyodide, nothing uploaded) and a Minecraft malware guide.
+
 ## 1.3.0
 - **Renamed from MCScan to MCJarGuard** (other projects already use the MCScan name). The Python package is now
   `mcjarguard`, the launcher is `MCJarGuard.bat`, and the `mcscan` command still works as an alias.

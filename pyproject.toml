@@ -22,7 +22,8 @@ classifiers = [
 [project.optional-dependencies]
 yara = ["yara-python>=4.3"]
 dnd = ["tkinterdnd2>=0.4"]
-all = ["yara-python>=4.3", "tkinterdnd2>=0.4"]
+tray = ["pystray>=0.19", "Pillow>=10"]
+all = ["yara-python>=4.3", "tkinterdnd2>=0.4", "pystray>=0.19", "Pillow>=10"]
 
 [project.scripts]
 mcjarguard = "mcjarguard.cli:main"

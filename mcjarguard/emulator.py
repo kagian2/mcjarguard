@@ -117,6 +117,7 @@ class Emulator:
         self.statics: dict = {}
         self.out: list[str] = []
         self._seen: set = set()
+        self.frames: list[tuple[str, str]] = []   # emulated call stack (for stack-trace keyed decryptors)
         self.methods = {}
         for m in ci.methods:
             self.methods.setdefault((m.name, m.desc), m)
@@ -147,11 +148,14 @@ class Emulator:
         for v in argv:
             loc[slot] = v
             slot += 2 if isinstance(v, Wide) else 1
+        self.frames.append((self.ci.name.replace("/", "."), m.name))
         try:
             return self._exec(m.code, loc, depth)
         except (_Stop, IndexError, KeyError, TypeError, ValueError, ZeroDivisionError, struct.error,
                 AttributeError, OverflowError, RecursionError, MemoryError):
             return U
+        finally:
+            self.frames.pop()
 
     def _call(self, owner, name, desc, args, recv, depth, static):
         """Model a method call. args: list (in order); recv: receiver or None."""
@@ -177,6 +181,10 @@ class Emulator:
                     b = _bytes(args[0])
                     if b is not None:
                         val = b.decode("utf-8", errors="replace")
+                elif desc in ("([BII)V", "([BIILjava/nio/charset/Charset;)V", "([BIILjava/lang/String;)V"):
+                    b = _bytes(args[0])
+                    if b is not None and isinstance(args[1], int) and isinstance(args[2], int):
+                        val = b[args[1]:args[1] + args[2]].decode("utf-8", errors="replace")
                 elif desc == "(Ljava/lang/String;)V":
                     val = _str(args[0])
                 elif desc == "()V":
@@ -230,6 +238,19 @@ class Emulator:
                         return s_recv.replace(chr(a0), chr(a1))
                     if _str(a0) is not None and _str(a1) is not None:
                         return s_recv.replace(_str(a0), _str(a1))
+                if name == "isEmpty":
+                    return int(not s_recv)
+                if name in ("indexOf", "lastIndexOf") and args:
+                    a0 = args[0]
+                    needle = chr(a0 & 0xFFFF) if isinstance(a0, int) else _str(a0)
+                    if needle is not None and len(args) == 1:
+                        return s_recv.find(needle) if name == "indexOf" else s_recv.rfind(needle)
+                if name in ("startsWith", "endsWith", "contains") and _str(args[0]) is not None and len(args) == 1:
+                    o = _str(args[0])
+                    return int(s_recv.startswith(o) if name == "startsWith" else s_recv.endswith(o)
+                               if name == "endsWith" else o in s_recv)
+                if name == "repeat" and isinstance(args[0], int) and 0 <= args[0] * len(s_recv) <= 100_000:
+                    return s_recv * args[0]
                 if name == "split" and _str(args[0]) is not None and len(_str(args[0])) == 1:
                     parts = s_recv.split(_str(args[0]))
                     a = Arr("A", len(parts))
@@ -334,25 +355,169 @@ class Emulator:
             if isinstance(src, Arr) and isinstance(dst, Arr) and all(isinstance(x, int) for x in (sp, dp, n)):
                 dst.data[dp:dp + n] = src.data[sp:sp + n]
             return None
-        elif owner == "java/util/Base64$Decoder" and name == "decode" and _str(args[0]) is not None:
-            import base64
-            try:
-                b = base64.b64decode(_str(args[0]) + "=" * (-len(_str(args[0])) % 4))
-            except Exception:
-                raise _Stop()
-            a = Arr("B", len(b))
-            a.data = [x - 256 if x > 127 else x for x in b]
-            return a
+        elif owner == "java/util/Base64$Decoder" and name == "decode" and args:
+            return self._b64(args[0])
         elif owner == "java/util/Base64" and name in ("getDecoder", "getMimeDecoder", "getUrlDecoder"):
             return Obj("java/util/Base64$Decoder")
         elif owner == "java/lang/Object" and name == "<init>":
             return None
-        elif owner == "java/lang/Thread" and name in ("currentThread", "getStackTrace"):
-            return U
+        elif owner == "java/lang/Thread" and name == "currentThread":
+            return Obj("java/lang/Thread")
+        elif owner == "java/lang/Thread" and name == "getStackTrace":
+            # [0] Thread.getStackTrace, [1] the current method, [2] its caller ...
+            return self._trace([("java.lang.Thread", "getStackTrace")] + self.frames[::-1])
+        elif owner in _THROWABLES and name == "<init>" and isinstance(recv, Obj):
+            recv.val = ("trace", self.frames[::-1])
+            return None
+        elif name == "getStackTrace" and isinstance(recv, Obj) and isinstance(recv.val, tuple) \
+                and recv.val[0] == "trace":
+            return self._trace(recv.val[1])
+        elif owner == "java/lang/StackTraceElement" and isinstance(recv, Obj) and isinstance(recv.val, tuple):
+            if name == "getClassName":
+                return recv.val[0]
+            if name == "getMethodName":
+                return recv.val[1]
+        elif owner in _CRYPTO:
+            return self._crypto(owner, name, desc, args, recv, static)
+        elif owner in _B64_STATIC and name in ("parseBase64Binary", "decodeBase64") and static and args:
+            return self._b64(args[0])
+        elif owner == "javax/xml/bind/DatatypeConverter" and name == "parseHexBinary" and _str(args[0]) is not None:
+            try:
+                return _barr(bytes.fromhex(_str(args[0])))
+            except ValueError:
+                raise _Stop()
+        elif owner == "java/lang/Integer" and name in ("rotateLeft", "rotateRight") and all(isinstance(a, int) for a in args):
+            v, k = args[0] & 0xFFFFFFFF, args[1] & 31
+            if name == "rotateRight":
+                k = (32 - k) & 31
+            return _i32((v << k | v >> (32 - k)) & 0xFFFFFFFF)
+        elif owner == "java/lang/Math" and name == "abs" and args and isinstance(args[0], int):
+            return _i32(abs(args[0]))
+        elif owner in ("java/lang/Byte", "java/lang/Short", "java/lang/Long") and name.startswith("parse") \
+                and _str(args[0]) is not None:
+            try:
+                v = int(_str(args[0]), args[1] if len(args) > 1 and isinstance(args[1], int) else 10)
+            except ValueError:
+                raise _Stop()
+            return Wide(_i64(v)) if owner == "java/lang/Long" else v
         # unknown call: result unknown
         if ret == "V":
             return None
         return Wide(U) if ret in ("J", "D") else U
+
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _trace(frames):
+        a = Arr("A", len(frames))
+        for i, fr in enumerate(frames):
+            o = Obj("java/lang/StackTraceElement")
+            o.val = fr
+            a.data[i] = o
+        return a
+
+    def _b64(self, v):
+        import base64
+        raw = _str(v)
+        if raw is None:
+            b = _bytes(v)
+            raw = b.decode("latin-1") if b is not None else None
+        if raw is None:
+            return U
+        raw = raw.strip()
+        try:
+            b = base64.b64decode(raw.replace("-", "+").replace("_", "/") + "=" * (-len(raw) % 4))
+        except Exception:
+            raise _Stop()
+        return _barr(b)
+
+    def _indy(self, bsm_i, args, argt):
+        bsm = self.ci._bsm[bsm_i] if 0 <= bsm_i < len(self.ci._bsm) else None
+        if not bsm or bsm[0][0] != "java/lang/invoke/StringConcatFactory":
+            return U
+        parts = []
+        for a, t in zip(args, argt):
+            v = _fmt(a, t)
+            if v is None:
+                return U
+            parts.append(v)
+        if bsm[0][1] == "makeConcat":
+            out = "".join(parts)
+        else:
+            recipe = bsm[1][0] if bsm[1] and isinstance(bsm[1][0], str) else None
+            if recipe is None:
+                return U
+            consts = list(bsm[1][1:])
+            ai = iter(parts)
+            out = []
+            for ch in recipe:
+                if ch == "\x01":
+                    out.append(next(ai, ""))
+                elif ch == "\x02":
+                    c = consts.pop(0) if consts else ""
+                    out.append(str(c))
+                else:
+                    out.append(ch)
+            out = "".join(out)
+        self.emit(out)
+        return out
+
+    def _crypto(self, owner, name, desc, args, recv, static):
+        import hashlib
+        if owner == "java/security/MessageDigest":
+            if name == "getInstance" and static and _str(args[0]) is not None:
+                alg = _str(args[0]).lower().replace("-", "")
+                if alg not in ("md5", "sha1", "sha256", "sha512", "sha384", "sha224"):
+                    return U
+                o = Obj(owner)
+                o.val = hashlib.new(alg)
+                return o
+            h = recv.val if isinstance(recv, Obj) and recv.val is not None and hasattr(recv.val, "digest") else None
+            if h is None:
+                return U if desc[-1] != "V" else None
+            if name in ("update", "digest") and args:
+                b = _bytes(args[0])
+                if b is None:
+                    recv.val = None
+                    return U if name == "digest" else None
+                h.update(b)
+            if name == "digest":
+                return _barr(h.digest())
+            return None
+        if owner in ("javax/crypto/spec/SecretKeySpec", "javax/crypto/spec/IvParameterSpec") and name == "<init>":
+            if isinstance(recv, Obj):
+                b = _bytes(args[0])
+                if b is not None and len(args) >= 3 and isinstance(args[1], int) and isinstance(args[2], int):
+                    b = b[args[1]:args[1] + args[2]]
+                recv.val = ("key", b, _str(args[-1]) if owner.endswith("SecretKeySpec") else "IV")
+            return None
+        if owner == "javax/crypto/Cipher":
+            if name == "getInstance" and static and _str(args[0]) is not None:
+                o = Obj(owner)
+                o.val = {"t": _str(args[0]).upper()}
+                return o
+            st = recv.val if isinstance(recv, Obj) and isinstance(recv.val, dict) else None
+            if st is None:
+                return U if desc[-1] != "V" else None
+            if name == "init" and len(args) >= 2:
+                st["mode"] = args[0]
+                k = args[1].val if isinstance(args[1], Obj) else None
+                st["key"] = k[1] if isinstance(k, tuple) else None
+                iv = args[2].val if len(args) > 2 and isinstance(args[2], Obj) else None
+                st["iv"] = iv[1] if isinstance(iv, tuple) else None
+                return None
+            if name == "doFinal" and args:
+                b = _bytes(args[0])
+                t = st["t"].split("/")
+                if b is None or st.get("mode") != 2 or not st.get("key") or t[0] != "AES":
+                    return U
+                from . import aes
+                mode = t[1] if len(t) > 1 else "ECB"
+                pad = len(t) < 3 or t[2] != "NOPADDING"
+                out = aes.decrypt(st["key"], b, mode, st.get("iv"), pad) if mode in ("ECB", "CBC") else None
+                if out is None:
+                    raise _Stop()
+                return _barr(out)
+        return U if desc[-1] != "V" else None
 
     # ------------------------------------------------------------------
     def _exec(self, code: bytes, loc: dict, depth: int):
@@ -675,10 +840,17 @@ class Emulator:
                         r = Wide(r if isinstance(r, (int, float)) else U)
                     push(r)
                 pc += 5 if op == 0xB9 else 3
-            elif op == 0xBA:                # invokedynamic: unknown (string concat, lambdas)
+            elif op == 0xBA:                # invokedynamic: Java 9+ string concatenation; lambdas -> unknown
                 idx = struct.unpack_from(">H", code, pc + 1)[0]
-                # descriptor of indy is not resolved in our cp -> assume 0 args, returns object
-                push(U)
+                indy = self.ci._indy.get(idx)
+                if indy is None:
+                    raise _Stop()
+                bsm_i, iname, idesc = indy
+                argt, ret = _arg_count(idesc)
+                args = [pop() for _ in argt][::-1]
+                r = self._indy(bsm_i, args, argt) if ret == "Ljava/lang/String;" else U
+                if ret != "V":
+                    push(Wide(U) if ret in ("J", "D") else r)
                 pc += 5
             # ---------------- objects / arrays
             elif op == 0xBB:
@@ -732,6 +904,34 @@ class Emulator:
                 pc += 4
             else:                           # jsr/ret and anything exotic
                 raise _Stop()
+
+
+_THROWABLES = {"java/lang/Throwable", "java/lang/Exception", "java/lang/RuntimeException", "java/lang/Error",
+               "java/lang/IllegalStateException", "java/lang/IllegalArgumentException"}
+_CRYPTO = {"java/security/MessageDigest", "javax/crypto/Cipher", "javax/crypto/spec/SecretKeySpec",
+           "javax/crypto/spec/IvParameterSpec"}
+_B64_STATIC = {"javax/xml/bind/DatatypeConverter", "org/apache/commons/codec/binary/Base64"}
+
+
+def _barr(b: bytes) -> "Arr":
+    a = Arr("B", len(b))
+    a.data = [x - 256 if x > 127 else x for x in b]
+    return a
+
+
+def _fmt(v, t: str):
+    """Java's String.valueOf for a concat argument of descriptor type t (None when unknown)."""
+    if t == "C":
+        return chr(v & 0xFFFF) if isinstance(v, int) else None
+    if t == "Z":
+        return ("true" if v else "false") if isinstance(v, int) else None
+    if t in ("I", "B", "S"):
+        return str(v) if isinstance(v, int) else None
+    if t == "J":
+        return str(v.v) if isinstance(v, Wide) and isinstance(v.v, int) else None
+    if v is None:
+        return "null"
+    return _str(v)
 
 
 def _printable(s: str) -> bool:

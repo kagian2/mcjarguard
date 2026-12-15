@@ -1,0 +1,5 @@
+{
+  "_comment": "Community IOC feed, downloaded by every MCJarGuard install once a day. strings: {needle: family}, sha256: {hash: family}. Only add indicators from public, verifiable reports. Run tools/sign_feed.py after editing.",
+  "strings": {},
+  "sha256": {}
+}

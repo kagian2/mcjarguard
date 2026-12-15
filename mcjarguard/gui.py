@@ -24,6 +24,8 @@ from tkinter import simpledialog
 from .locations import detect_locations
 from .rules import CAT_LABELS
 from . import themes as TH
+from . import settings as S
+from . import history as HIST
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 # palette globals - (re)assigned by _apply_palette() whenever the theme changes
@@ -78,13 +80,13 @@ F_SM = ("Segoe UI", 9)
 
 
 class App:
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root: tk.Tk, initial_paths: list[str] | None = None):
         self.root = root
         root.title(f"MCJarGuard {VERSION} - Minecraft mod & plugin malware scanner")
         root.geometry("1200x820")
         root.minsize(900, 600)
-        self.settings = _load_settings()
-        self.theme_var = tk.StringVar(value=self.settings.get("theme", TH.DEFAULT))
+        self.settings = S.load()
+        self.theme_var = tk.StringVar(value=self.settings.get("theme") or TH.DEFAULT)
         self.tech_var = tk.BooleanVar(value=bool(self.settings.get("technical", False)))
         self.view = "home"
         self.last_duration = 0.0
@@ -103,8 +105,6 @@ class App:
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *a: self.view == "results" and self.refresh_table())
         self.status_var = tk.StringVar(value="Ready")
-        self.watch_dir: str | None = None
-        self.watch_seen: dict[str, float] = {}
         self.scan_started = 0.0
         self.scan_total = 0
         self.scan_done = 0
@@ -134,6 +134,10 @@ class App:
         self.show_view("home")
         root.after(60, self._poll)
         root.protocol("WM_DELETE_WINDOW", self._on_close)
+        paths = [p for p in (initial_paths or []) if os.path.exists(p)]
+        if paths:   # opened from the Explorer right-click menu
+            root.after(250, lambda: self.start_scan(paths))
+        root.after(2000, self._startup_checks)
 
     # ------------------------------------------------------------------ UI
     def _set_icon(self):
@@ -232,7 +236,7 @@ class App:
         name = name or self.theme_var.get()
         self.theme_var.set(name)
         self.settings["theme"] = name
-        _save_settings(self.settings)
+        S.update(theme=name)
         _apply_palette(name)
         sel = list(self.tree.selection()) if hasattr(self, "tree") and self.tree.winfo_exists() else []
         keep = {}
@@ -307,7 +311,10 @@ class App:
         mb.add_cascade(label="View", menu=v)
         t = sub()
         t.add_command(label="Quarantine...", command=self.quarantine_manager)
-        t.add_command(label="Watch a folder...", command=self.toggle_watch)
+        t.add_command(label="Scan history...", command=self.history_window, accelerator="Ctrl+H")
+        t.add_separator()
+        t.add_command(label="Protection...", command=lambda: self.settings_dialog("Protection"))
+        t.add_command(label="Settings...", command=self.settings_dialog)
         t.add_separator()
         t.add_checkbutton(label="Deep analysis", variable=self.deep)
         t.add_checkbutton(label="YARA rules", variable=self.yara, command=self.reload_signatures)
@@ -315,6 +322,7 @@ class App:
         t.add_command(label="Clear cache", command=self.clear_cache)
         t.add_separator()
         sg = sub(t)
+        sg.add_command(label="Update signatures now", command=self.update_signatures)
         sg.add_command(label="Database info", command=self.sig_info)
         sg.add_command(label="Import hash list (MalwareBazaar CSV / txt)...", command=self.import_hashes)
         sg.add_command(label="Add feed URL...", command=self.add_feed)
@@ -327,6 +335,9 @@ class App:
         mb.add_cascade(label="Tools", menu=t)
         h = sub()
         h.add_command(label="How verdicts work", command=self.help_verdicts)
+        h.add_command(label="Report a wrong result...", command=self.report_problem)
+        h.add_command(label="Check for updates", command=lambda: self.check_updates(manual=True))
+        h.add_separator()
         h.add_command(label="About MCJarGuard", command=self.about)
         mb.add_cascade(label="Help", menu=h)
         self.root.config(menu=mb)
@@ -334,6 +345,7 @@ class App:
         self.root.bind("<Control-d>", lambda e: self.pick_folder())
         self.root.bind("<Control-n>", lambda e: self.new_scan())
         self.root.bind("<Control-l>", lambda e: self.open_log())
+        self.root.bind("<Control-h>", lambda e: self.history_window())
         self.root.bind("<F5>", lambda e: self.quick_scan())
 
     # ------------------------------------------------------------------ layout
@@ -368,6 +380,8 @@ class App:
         self._build_results()
 
         tk.Label(bar, textvariable=self.status_var, bg=BG, fg=MUTED, font=F_SM, anchor="w").pack(side="left")
+        self.update_lbl = self._link(bar, "", lambda: webbrowser.open(self.update_url), font=F_SM)
+        self.update_url = ""
         lg = tk.Label(bar, text="Activity log", bg=BG, fg=MUTED, font=F_SM, cursor="hand2")
         lg.pack(side="right")
         lg.bind("<Button-1>", lambda e: self.open_log())
@@ -466,6 +480,8 @@ class App:
         self.head_title.pack(anchor="w")
         self.head_sub = tk.Label(tx, text="", bg=BG, fg=MUTED, font=FONT, anchor="w")
         self.head_sub.pack(anchor="w")
+        self.head_diff = self._link(tx, "", self.history_window, font=F_SM)
+        self.head_diff.pack(anchor="w", pady=(2, 0))
         ha = tk.Frame(hd, bg=BG)
         ha.pack(side="right")
         ttk.Button(ha, text="New scan", command=self.new_scan).pack(side="right")
@@ -583,7 +599,7 @@ class App:
             self.d_split.forget(self.tech)
         if save:
             self.settings["technical"] = on
-            _save_settings(self.settings)
+            S.update(technical=on)
             sel = self.selected()
             if sel:
                 self.show_details()
@@ -593,6 +609,7 @@ class App:
                          ("Save JSON...", self.json_report_selected), (None, None),
                          ("Show in folder", self.open_folder), ("Copy SHA-256", self.copy_hash),
                          ("Look up on VirusTotal", self.virustotal), ("Check on Modrinth", self.modrinth),
+                         ("Report wrong result...", self.report_problem),
                          (None, None), ("Scan again", self.rescan_selected), ("Trust this file", self.trust_selected),
                          ("Quarantine", self.quarantine_selected), ("Remove from list", self.remove_selected)):
             if lbl is None:
@@ -686,6 +703,7 @@ class App:
             return
         if not keep:
             self.reports.clear()
+        self._scan_roots = list(paths)
         self.show_view("scan")
         E.OPTIONS["deep"] = self.deep.get()
         E.OPTIONS["yara"] = self.yara.get()
@@ -792,6 +810,36 @@ class App:
                 elif kind == "modrinth":
                     self.log("INFO", msg[1].replace("\n", " ").strip())
                     messagebox.showinfo("MCJarGuard", msg[1])
+                elif kind == "online":
+                    self._apply_online(msg[1])
+                elif kind == "diff":
+                    if hasattr(self, "head_diff") and self.view == "results":
+                        self.head_diff.configure(text=msg[1])
+                elif kind == "update":
+                    self.update_url = msg[2]
+                    self.update_lbl.configure(text=f"MCJarGuard {msg[1]} is available - download")
+                    self.update_lbl.pack(side="left", padx=(16, 0))
+                    self.log("INFO", f"Update available: {msg[1]} ({msg[2]})")
+                elif kind == "info":
+                    self.log(msg[1], msg[2])
+                    if len(msg) > 3 and msg[3]:
+                        self.status_var.set(msg[2])
+                elif kind == "reload":
+                    E.init_engine()
+                elif kind == "vt":
+                    r, res, err = msg[1], msg[2], msg[3]
+                    if err:
+                        messagebox.showerror("VirusTotal", f"Lookup failed: {err}")
+                    else:
+                        if res:
+                            from . import online
+                            online.apply(r, dict(r.online or {}, virustotal=res))
+                        self.refresh_table()
+                        self.show_details()
+                        n = (res or {}).get("malicious", 0)
+                        messagebox.showinfo("VirusTotal", f"{r.name}\n\n" + (
+                            f"{n} of {res.get('total', 0)} antivirus engines detect this file." if res else
+                            "VirusTotal has never seen this file (no one uploaded it yet)."))
         except queue.Empty:
             pass
         if got_result:
@@ -966,6 +1014,9 @@ class App:
         self._autoselect(new)
         if bad and silent:
             self.root.bell()
+        self.head_diff.configure(text="")
+        if not stopped and new:
+            self._post_scan(list(new), list(getattr(self, "_scan_roots", [])), dt)
 
     # ------------------------------------------------------------- table
     def _row_visible(self, r: E.FileReport) -> bool:
@@ -1221,8 +1272,23 @@ class App:
             self.status_var.set("SHA-256 copied.")
 
     def virustotal(self):
-        for r in self.selected()[:5]:
-            webbrowser.open(f"https://www.virustotal.com/gui/file/{r.sha256}")
+        sel = self.selected()
+        key = (S.load().get("virustotal_key") or "").strip()
+        if not key or len(sel) != 1:
+            for r in sel[:5]:
+                webbrowser.open(f"https://www.virustotal.com/gui/file/{r.sha256}")
+            return
+        r = sel[0]
+        self.status_var.set(f"Asking VirusTotal about {r.name}...")
+
+        def work():
+            from . import online
+            try:
+                res = online._virustotal(r.sha256, key)
+                self.q.put(("vt", r, res, None))
+            except Exception as ex:
+                self.q.put(("vt", r, None, ex))
+        threading.Thread(target=work, daemon=True).start()
 
     def modrinth(self):
         sel = self.selected()
@@ -1512,37 +1578,6 @@ class App:
         else:
             subprocess.Popen(["xdg-open" if sys.platform != "darwin" else "open", d])
 
-    # ------------------------------------------------------------ watch mode
-    def toggle_watch(self):
-        if self.watch_dir:
-            self.watch_dir = None
-            self.status_var.set("Stopped watching")
-            self.log("INFO", "Watch mode off")
-            return
-        d = filedialog.askdirectory(title="Folder to watch (e.g. your mods or plugins folder)")
-        if not d:
-            return
-        self.watch_dir = d
-        self.log("INFO", f"Watch mode on: {d}")
-        self.watch_seen = {p: os.path.getmtime(p) for p in E.collect_targets([d])}
-        self.status_var.set(f"Watching {d} - new files are scanned automatically (Tools > Watch a folder to stop)")
-        self.root.after(2500, self._watch_tick)
-
-    def _watch_tick(self):
-        if not self.watch_dir:
-            return
-        try:
-            cur = {p: os.path.getmtime(p) for p in E.collect_targets([self.watch_dir])}
-        except OSError:
-            cur = {}
-        changed = [p for p, m in cur.items() if self.watch_seen.get(p) != m]
-        if changed and not self.scanning:
-            self.watch_seen = cur
-            self.log("INFO", f"Watch: {len(changed)} new/changed file(s) - " + ", ".join(os.path.basename(c) for c in changed[:5]))
-            self.start_scan(changed, silent=True, keep=True)
-            self.root.bell()
-        self.root.after(2500, self._watch_tick)
-
     # ------------------------------------------------------------ dialogs
     def quarantine_manager(self):
         w = tk.Toplevel(self.root, bg=BG)
@@ -1596,7 +1631,7 @@ class App:
         c = tk.Canvas(w, bg=PANEL, highlightthickness=0, height=40, width=10)
         c.pack()
         a = c.create_text(0, 20, text="MC", anchor="w", fill=HEAD, font=("Segoe UI Black", 24))
-        b = c.create_text(c.bbox(a)[2] - 1, 20, text="Scan", anchor="w", fill=ACCENT, font=("Segoe UI Black", 24))
+        b = c.create_text(c.bbox(a)[2] - 1, 20, text="JarGuard", anchor="w", fill=ACCENT, font=("Segoe UI Black", 24))
         c.configure(width=c.bbox(b)[2] + 2)
         i = SIG.info()
         for txt, fg, fnt in ((f"Version {VERSION}", MUTED, ("Segoe UI", 9)),
@@ -1739,6 +1774,11 @@ class App:
             v = r.metadata.get(k)
             if v:
                 meta.append((k.title(), ", ".join(v) if isinstance(v, list) else str(v)))
+        src = (r.online or {}).get("source")
+        if src:
+            meta.insert(0, ("Source", f"Official {src['site']} file: {src['title']} {src.get('version', '')}".strip()))
+        elif (r.online or {}).get("lookalike"):
+            meta.insert(0, ("Source", "Not an official Modrinth file (a project with this id exists there)"))
         meta.append(("SHA-256", r.sha256))
         for k, v in meta:
             p.append((f"{k:<10}", "mmono"))
@@ -1764,12 +1804,377 @@ class App:
         self.status_var.set(f"Quarantined {n} file(s).")
         self.show_summary()
 
+    # ------------------------------------------------------------ online checks / history / updates
+    def _post_scan(self, reps, roots, dt):
+        cfg = S.load()
+
+        def work():
+            try:
+                from . import online
+                st = online.enrich(reps, cfg, log=lambda lvl, m: self.q.put(("info", lvl, m)),
+                                   cancel=lambda: self.cancel_flag, defer=True)
+                self.q.put(("online", st))
+            except Exception as ex:
+                self.q.put(("info", "WARN", f"Online checks failed: {ex}"))
+                self.q.put(("online", {"infos": {}}))
+        if cfg.get("online_modrinth", True) or cfg.get("curseforge_key") or cfg.get("malwarebazaar_key") \
+                or cfg.get("virustotal_key"):
+            self.status_var.set("Checking files against Modrinth and malware databases...")
+            self._pending_hist = (reps, roots, dt)
+            threading.Thread(target=work, daemon=True).start()
+        else:
+            self._save_history(reps, roots, dt)
+
+    def _apply_online(self, st):
+        from . import online
+        infos = st.get("infos") or {}
+        for path, info in infos.items():
+            r = self.reports.get(path)
+            if r is not None:
+                online.apply(r, info)
+        parts = []
+        if st.get("verified"):
+            parts.append(f"{st['verified']} verified as official Modrinth/CurseForge files")
+        if st.get("known_malware"):
+            parts.append(f"{st['known_malware']} known malware on MalwareBazaar")
+        if st.get("vt_flagged"):
+            parts.append(f"{st['vt_flagged']} detected on VirusTotal")
+        self.status_var.set("Online check: " + ", ".join(parts) if parts else "")
+        if parts:
+            self.log("INFO", "Online check: " + ", ".join(parts))
+        if infos and self.view == "results":
+            sel = [i for i in self.tree.selection()]
+            self.refresh_table()
+            if sel:
+                self.show_details()
+        pend = getattr(self, "_pending_hist", None)
+        if pend:
+            self._pending_hist = None
+            self._save_history(*pend)
+
+    def _save_history(self, reps, roots, dt):
+        def work():
+            try:
+                sid = HIST.save(reps, roots, dt, "app")
+                if sid:
+                    line = HIST.summary_line(HIST.diff(HIST.load(sid)))
+                    if line:
+                        self.q.put(("diff", line + "  ›"))
+            except Exception as ex:
+                self.q.put(("info", "DEBUG", f"history: {ex}"))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _startup_checks(self):
+        cfg = S.load()
+        from . import updates
+
+        def work():
+            if cfg.get("auto_update_signatures", True) and updates.due(cfg, "signatures_checked"):
+                try:
+                    msg = updates.update_signatures()
+                    self.q.put(("info", "INFO", msg))
+                    self.q.put(("reload",))
+                except Exception as ex:
+                    self.q.put(("info", "DEBUG", f"Signature update skipped: {ex}"))
+            if cfg.get("check_app_updates", True) and updates.due(cfg, "last_update_check"):
+                self._check_app(manual=False)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _check_app(self, manual: bool):
+        from . import updates
+        try:
+            S.update(last_update_check=time.time())
+            new = updates.check_app_update()
+            if new:
+                self.q.put(("update", new[0], new[1]))
+            elif manual:
+                self.q.put(("modrinth", f"You have the latest version (MCJarGuard {VERSION})."))
+        except Exception as ex:
+            if manual:
+                self.q.put(("modrinth", f"Could not check for updates: {ex}"))
+
+    def check_updates(self, manual=True):
+        threading.Thread(target=self._check_app, args=(manual,), daemon=True).start()
+
+    def update_signatures(self):
+        from . import updates
+        self.status_var.set("Downloading the latest signatures...")
+
+        def work():
+            try:
+                msg = updates.update_signatures()
+                self.q.put(("reload",))
+                self.q.put(("modrinth", msg))
+            except Exception as ex:
+                self.q.put(("modrinth", f"Signature update failed: {ex}"))
+        threading.Thread(target=work, daemon=True).start()
+
+    def history_window(self):
+        w = tk.Toplevel(self.root, bg=BG)
+        w.title("Scan history")
+        w.geometry("980x560")
+        w.transient(self.root)
+        pw = ttk.PanedWindow(w, orient="horizontal")
+        pw.pack(fill="both", expand=True, padx=12, pady=12)
+        lf = tk.Frame(pw, bg=BG)
+        pw.add(lf, weight=2)
+        tv = ttk.Treeview(lf, columns=("files", "threats"), show="tree headings", selectmode="browse")
+        tv.heading("#0", text="Scan")
+        tv.heading("files", text="Files")
+        tv.heading("threats", text="Threats")
+        tv.column("#0", width=190)
+        tv.column("files", width=60, anchor="e", stretch=False)
+        tv.column("threats", width=70, anchor="e", stretch=False)
+        tv.pack(fill="both", expand=True)
+        txt = self._text(pw, bg=PANEL)
+        pw.add(txt.master, weight=3)
+        scans = HIST.scans()
+        if not scans:
+            self._set_text(txt, [("No scans yet\n", "h1"), ("Finished scans show up here, with what changed since the "
+                                                            "scan before: new mods, updated files and new threats.",
+                                                            "muted")])
+        for sc in scans:
+            origin = {"watcher": "  (background)", "cli": "  (command line)"}.get(sc["origin"], "")
+            tv.insert("", "end", iid=sc["id"], text=sc["time"] + origin, values=(sc["files"], sc["threats"] or ""))
+
+        def show(_=None):
+            sel = tv.selection()
+            if not sel:
+                return
+            rec = HIST.load(sel[0])
+            d = HIST.diff(rec)
+            p = [(rec.get("time", "") + "\n", "h1"),
+                 ("\n".join(rec.get("roots", [])[:6]) + ("\n..." if len(rec.get("roots", [])) > 6 else "") + "\n",
+                  "muted")]
+            if d["first"]:
+                p.append(("\nFirst scan on record - nothing to compare with.\n", "body"))
+            sections = (("worse", "Newly flagged"), ("new", "New files"), ("updated", "Changed since last time"),
+                        ("removed", "Removed"), ("better", "No longer flagged"))
+            for k, title in sections:
+                items = d[k]
+                if not items:
+                    continue
+                p.append((f"{title} ({len(items)})\n", "h2"))
+                for e in items[:60]:
+                    p.append((f"•  {e['name']}  ", "bullet"))
+                    v = e["verdict"]
+                    lab = ", ".join(e.get("threats") or []) or v.title()
+                    if k in ("worse", "better"):
+                        lab = f"{e['before'].title()} → {lab}"
+                    p.append((lab, "vl_" + v.replace(" ", "_")))
+                    p.append(("\n", ""))
+                if len(items) > 60:
+                    p.append((f"...and {len(items) - 60} more\n", "muted"))
+            if not d["first"] and not any(d[k] for k, _ in sections):
+                p.append(("\nNo changes since the scan before.\n", "body"))
+            flagged = [e for e in rec.get("files", []) if E.VERDICT_RANK.get(e["verdict"], 0) >= E.VERDICT_RANK["SUSPICIOUS"]]
+            if flagged:
+                p.append((f"Flagged in this scan ({len(flagged)})\n", "h2"))
+                for e in flagged[:40]:
+                    p.append((f"•  {e['name']}  ", "bullet"))
+                    p.append((", ".join(e.get("threats") or []) or e["verdict"].title(), "vl_" + e["verdict"].replace(" ", "_")))
+                    p.append(("\n", ""))
+            self._set_text(txt, p)
+        tv.bind("<<TreeviewSelect>>", show)
+        if scans:
+            tv.selection_set(scans[0]["id"])
+        w.bind("<Escape>", lambda e: w.destroy())
+
+    # ------------------------------------------------------------ report a wrong result
+    def report_problem(self):
+        import urllib.parse
+        sel = self.selected() if hasattr(self, "tree") and self.tree.winfo_exists() else []
+        base = "https://github.com/kagian2/mcjarguard/issues/new"
+        if not sel:
+            webbrowser.open(base + "/choose")
+            return
+        r = sel[0]
+        lines = [f"MCJarGuard {VERSION} (engine {E.ENGINE_VERSION})", f"File: {r.name}", f"Verdict: {r.verdict} "
+                 f"({r.score}/100) {', '.join(r.threats)}".rstrip(), f"SHA-256: {r.sha256}"]
+        src = (r.online or {}).get("source")
+        if src:
+            lines.append(f"Source: {src['site']} - {src['title']} {src.get('version', '')}")
+        for f in r.findings[:15]:
+            ev = f" :: {f.evidence[0][:120]}" if f.evidence else ""
+            lines.append(f"- [{f.severity}] {f.description}{ev}")
+        report = "\n".join(lines)[:3500]
+        if r.verdict in ("CLEAN", "LOW RISK"):
+            q = {"template": "missed_malware.yml", "title": f"Missed malware: {r.name}", "sha256": r.sha256,
+                 "report": report}
+        else:
+            meta = r.metadata or {}
+            proj = " ".join(str(meta.get(k) or "") for k in ("name", "version")).strip() or r.name
+            q = {"template": "false_positive.yml", "title": f"False positive: {proj}", "project": proj,
+                 "sha256": r.sha256, "report": report, "url": src.get("url", "") if src else ""}
+        if not messagebox.askyesno("Report a wrong result",
+                                   f"This opens a GitHub issue for {r.name} in your browser, filled in with the "
+                                   "verdict, the findings and the file's SHA-256.\n\nThe file itself is not "
+                                   "uploaded. You can edit everything before you submit it.\n\nContinue?"):
+            return
+        webbrowser.open(base + "?" + urllib.parse.urlencode(q))
+
+    # ------------------------------------------------------------ settings
+    def settings_dialog(self, tab: str = "Online checks"):
+        from . import integrate as INT
+        from . import watcher as WT
+        cfg = S.load()
+        w = tk.Toplevel(self.root, bg=BG)
+        w.title("MCJarGuard settings")
+        w.geometry("640x560")
+        w.transient(self.root)
+        nb = ttk.Notebook(w)
+        nb.pack(fill="both", expand=True, padx=12, pady=(12, 0))
+        tabs = {}
+
+        def page(name):
+            f = tk.Frame(nb, bg=PANEL)
+            inner = tk.Frame(f, bg=PANEL)
+            inner.pack(fill="both", expand=True, padx=20, pady=16)
+            nb.add(f, text=name)
+            tabs[name] = f
+            return inner
+
+        def note(parent, text):
+            tk.Label(parent, text=text, bg=PANEL, fg=MUTED, font=F_SM, justify="left", wraplength=560,
+                     anchor="w").pack(fill="x", pady=(0, 10))
+
+        def head(parent, text):
+            tk.Label(parent, text=text, bg=PANEL, fg=HEAD, font=FONT_B, anchor="w").pack(fill="x", pady=(6, 2))
+
+        # -- online checks
+        o = page("Online checks")
+        note(o, "Only file hashes are sent - never your files. Results are cached so rescans stay fast.")
+        v_mr = tk.BooleanVar(value=bool(cfg.get("online_modrinth", True)))
+        ttk.Checkbutton(o, text="Verify files against Modrinth (no account needed)", variable=v_mr).pack(anchor="w")
+        note(o, "A match proves the jar is byte-for-byte the file its author published, not a modified re-upload.")
+        keys = {}
+        for k, label, link, hint in (
+                ("curseforge_key", "CurseForge API key", "https://console.curseforge.com/",
+                 "Verifies files against CurseForge too. Free key from the CurseForge for Studios console."),
+                ("malwarebazaar_key", "MalwareBazaar Auth-Key", "https://auth.abuse.ch/",
+                 "Checks unverified files against abuse.ch's database of known malware. Free key."),
+                ("virustotal_key", "VirusTotal API key", "https://www.virustotal.com/gui/my-apikey",
+                 "Double-checks files MCJarGuard flagged (up to 4 per scan on the free plan).")):
+            head(o, label)
+            row = tk.Frame(o, bg=PANEL)
+            row.pack(fill="x")
+            var = tk.StringVar(value=cfg.get(k) or "")
+            ttk.Entry(row, textvariable=var, show="•", width=52).pack(side="left")
+            self._link(row, "Get a key", lambda u=link: webbrowser.open(u), bg=PANEL, font=F_SM).pack(side="left",
+                                                                                                   padx=10)
+            note(o, hint)
+            keys[k] = var
+
+        # -- protection
+        pr = page("Protection")
+        head(pr, "Background protection")
+        note(pr, "A small tray icon checks every jar that lands in your mods, plugins and Downloads folders, and "
+                 "warns you before Minecraft ever loads it.")
+        v_bg = tk.BooleanVar(value=WT.is_running() or INT.autostart_enabled())
+        ttk.Checkbutton(pr, text="Protect my mods in the background (starts with Windows)", variable=v_bg).pack(anchor="w")
+        v_dl = tk.BooleanVar(value=bool(cfg.get("watch_downloads", True)))
+        ttk.Checkbutton(pr, text="Also check new downloads", variable=v_dl).pack(anchor="w", padx=(22, 0))
+        v_aq = tk.BooleanVar(value=bool(cfg.get("watch_auto_quarantine", False)))
+        ttk.Checkbutton(pr, text="Move malware to quarantine automatically", variable=v_aq).pack(anchor="w", padx=(22, 0))
+        head(pr, "Explorer")
+        v_ctx = tk.BooleanVar(value=INT.context_menu_installed())
+        ttk.Checkbutton(pr, text='Add "Scan with MCJarGuard" to the right-click menu', variable=v_ctx).pack(anchor="w")
+        note(pr, "For .jar, .mrpack and .zip files and folders. On Windows 11 it is under 'Show more options'.")
+        head(pr, "Launcher")
+        note(pr, "Make your launcher check an instance's mods every time you press Play. A dangerous mod stops the "
+                 "launch, and you can quarantine it with one click.")
+        ttk.Button(pr, text="Set up my launcher...", command=self.launcher_dialog).pack(anchor="w")
+
+        # -- updates
+        up = page("Updates")
+        v_sig = tk.BooleanVar(value=bool(cfg.get("auto_update_signatures", True)))
+        ttk.Checkbutton(up, text="Download new malware signatures automatically (daily)", variable=v_sig).pack(anchor="w")
+        note(up, "New detections reach you without reinstalling. Signatures can only add detections.")
+        v_app = tk.BooleanVar(value=bool(cfg.get("check_app_updates", True)))
+        ttk.Checkbutton(up, text="Tell me when a new version of MCJarGuard is out", variable=v_app).pack(anchor="w")
+        sv = cfg.get("signatures_version")
+        note(up, f"Community signatures: version {sv}" if sv else "Community signatures: not downloaded yet")
+        bt = tk.Frame(up, bg=PANEL)
+        bt.pack(anchor="w")
+        ttk.Button(bt, text="Update signatures now", command=self.update_signatures).pack(side="left")
+        ttk.Button(bt, text="Check for a new version", command=lambda: self.check_updates(True)).pack(side="left", padx=8)
+
+        if tab in tabs:
+            nb.select(tabs[tab])
+
+        def save():
+            S.update(online_modrinth=v_mr.get(), auto_update_signatures=v_sig.get(), check_app_updates=v_app.get(),
+                     watch_downloads=v_dl.get(), watch_auto_quarantine=v_aq.get(),
+                     **{k: v.get().strip() for k, v in keys.items()})
+            self.settings = S.load()
+            errs = []
+            if sys.platform == "win32":
+                try:
+                    if v_ctx.get() != INT.context_menu_installed():
+                        INT.install_context_menu() if v_ctx.get() else INT.remove_context_menu()
+                except OSError as ex:
+                    errs.append(f"Right-click menu: {ex}")
+                try:
+                    INT.set_autostart(v_bg.get())
+                    running = WT.is_running()
+                    if v_bg.get() and not running:
+                        INT.start_watcher()
+                        self.log("INFO", "Background protection started")
+                    elif not v_bg.get() and running:
+                        WT.stop_running()
+                        self.log("INFO", "Background protection stopped")
+                except OSError as ex:
+                    errs.append(f"Background protection: {ex}")
+            if errs:
+                messagebox.showerror("Settings", "\n".join(errs), parent=w)
+            w.destroy()
+        bar = tk.Frame(w, bg=BG)
+        bar.pack(fill="x", padx=12, pady=12)
+        ttk.Button(bar, text="Save", style="Accent.TButton", command=save).pack(side="right")
+        ttk.Button(bar, text="Cancel", command=w.destroy).pack(side="right", padx=8)
+        w.bind("<Escape>", lambda e: w.destroy())
+
+    def launcher_dialog(self):
+        from . import integrate as INT
+        w = tk.Toplevel(self.root, bg=PANEL)
+        w.title("Check mods every time you press Play")
+        w.transient(self.root)
+        w.resizable(False, False)
+        f = tk.Frame(w, bg=PANEL)
+        f.pack(fill="both", padx=24, pady=20)
+        tk.Label(f, text="Check mods every time you press Play", bg=PANEL, fg=HEAD, font=F_H2).pack(anchor="w")
+        tk.Label(f, text="Paste this into your launcher's pre-launch command. If an instance contains malware, "
+                         "the launch stops and MCJarGuard asks what to do.", bg=PANEL, fg=FG, font=FONT,
+                 wraplength=560, justify="left").pack(anchor="w", pady=(6, 10))
+        cmd = INT.prelaunch_command()
+        ent = tk.Text(f, height=3, wrap="char", bg=BG, fg=HEAD, font=MONO, relief="flat", padx=8, pady=6,
+                      highlightthickness=1, highlightbackground=BORDER)
+        ent.insert("1.0", cmd)
+        ent.configure(state="disabled")
+        ent.pack(fill="x")
+
+        def copy():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(cmd)
+            cb.configure(text="Copied")
+        cb = ttk.Button(f, text="Copy command", style="Accent.TButton", command=copy)
+        cb.pack(anchor="w", pady=(8, 12))
+        for name, where in INT.LAUNCHERS:
+            tk.Label(f, text=name, bg=PANEL, fg=HEAD, font=FONT_B, anchor="w").pack(fill="x", pady=(6, 0))
+            tk.Label(f, text=where, bg=PANEL, fg=MUTED, font=F_SM, anchor="w", wraplength=560,
+                     justify="left").pack(fill="x")
+        tk.Label(f, text="The official Minecraft Launcher and the CurseForge app have no pre-launch hook: use "
+                         "background protection instead.", bg=PANEL, fg=MUTED, font=F_SM, wraplength=560,
+                 justify="left").pack(anchor="w", pady=(12, 0))
+        ttk.Button(f, text="Close", command=w.destroy).pack(anchor="e", pady=(14, 0))
+        w.bind("<Escape>", lambda e: w.destroy())
+
     def _on_close(self):
         self.cancel_flag = True
         self.root.destroy()
 
 
-def run():
+def run(paths: list[str] | None = None):
     try:
         import ctypes
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -1780,5 +2185,5 @@ def run():
         root = TkinterDnD.Tk()
     except Exception:
         root = tk.Tk()
-    App(root)
+    App(root, paths)
     root.mainloop()

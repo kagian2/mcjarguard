@@ -111,13 +111,15 @@ class FileReport:
     cached: bool = False
     children: list = field(default_factory=list)
     family_info: dict = field(default_factory=dict)
+    online: dict = field(default_factory=dict)   # results of Modrinth / CurseForge / MalwareBazaar / VirusTotal
 
     def to_dict(self) -> dict:
         return asdict(self)
 
     @staticmethod
     def from_dict(d: dict) -> "FileReport":
-        d = dict(d)
+        known = FileReport.__dataclass_fields__
+        d = {k: v for k, v in d.items() if k in known}   # tolerate reports written by other versions
         d["findings"] = [Finding(**f) for f in d.get("findings", [])]
         return FileReport(**d)
 
@@ -158,9 +160,21 @@ def load_user_signatures(path: str | None = None) -> dict:
         _USER_SIGS["strings"] = {k.lower(): v for k, v in d.get("strings", {}).items()}
         _USER_SIGS["sha256"] = {k.lower(): v for k, v in d.get("sha256", {}).items()}
         _USER_SIGS["allow_sha256"] = [h.lower() for h in d.get("allow_sha256", [])]
-        _build_matcher()
     except (OSError, ValueError):
         pass
+    # signatures downloaded by the auto-updater (strings and hashes only - never an allowlist)
+    try:
+        with open(os.path.join(data_dir(), "official", "feed.json"), encoding="utf-8") as f:
+            off = json.load(f)
+        for k, v in (off.get("strings") or {}).items():
+            if isinstance(k, str) and len(k) >= 6:
+                _USER_SIGS["strings"].setdefault(k.lower(), str(v)[:80])
+        for k, v in (off.get("sha256") or {}).items():
+            if isinstance(k, str) and len(k) == 64:
+                _USER_SIGS["sha256"].setdefault(k.lower(), str(v)[:80])
+    except (OSError, ValueError, AttributeError):
+        pass
+    _build_matcher()
     return _USER_SIGS
 
 
@@ -172,6 +186,15 @@ def signature_fingerprint() -> str:
                 hs.update(f.read())
         except OSError:
             pass
+    ydir = os.path.join(data_dir(), "yara")   # user / auto-updated YARA rules change results too
+    if OPTIONS.get("yara") and os.path.isdir(ydir):
+        for fn in sorted(os.listdir(ydir)):
+            if fn.lower().endswith((".yar", ".yara")):
+                try:
+                    with open(os.path.join(ydir, fn), "rb") as f:
+                        hs.update(fn.encode() + f.read())
+                except OSError:
+                    pass
     h = hs.hexdigest()[:12]
     return f"{ENGINE_VERSION}-{h}"
 
@@ -863,6 +886,16 @@ def _correlate_class(ctx: Ctx, ci: ClassInfo, api: dict, strings, chat_methods, 
             k in low_all for k in ("api/webhooks", "api.telegram.org")):
         ctx.add("server_info_exfil", "exfil", 35, "Sends server IP / operator list to a webhook", loc)
 
+    # session-token getter looked up by its Mojang name (NeoForge 1.20.5+ runs with Mojang names; obfuscated
+    # stealers decrypt the name at runtime and call it through reflection)
+    rules_here = ctx.class_rules.get(loc, set())
+    if "mc_reflect_client" in rules_here and {n for (_o, n, _d) in all_inv} & {"getMethod", "getDeclaredMethod"} \
+            and "mc_token_reflect" not in rules_here:
+        getters = {"getAccessToken", "getSessionID", "getSessionToken"}
+        hit = next((t for t in texts if t.split("  [")[0].strip() in getters), None)
+        if hit:
+            ctx.add("mc_token_reflect", "stealer", 18,
+                    "Looks up the Minecraft session-token getter by name (reflection)", loc, hit)
     # ---------- stealer correlation in a single class ----------
     rules_here = ctx.class_rules.get(loc, set())
     steal = rules_here & {"mc_token", "discord_leveldb", "discord_enc_token", "browser_login_data", "dpapi",

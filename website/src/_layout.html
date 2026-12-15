@@ -39,7 +39,9 @@
   <nav class="nav-in" aria-label="Main">
     <a class="brand" href="{{ROOT}}"><img src="{{ROOT}}assets/img/logo.svg" alt="" width="34" height="34"><span>MC<b>JarGuard</b></span></a>
     <ul class="nav-links" id="navlinks">
+      <li><a href="{{ROOT}}scan/"{{CUR_scan}}>Scan online</a></li>
       <li><a href="{{ROOT}}how-it-works/"{{CUR_how}}>How it works</a></li>
+      <li><a href="{{ROOT}}malware/"{{CUR_malware}}>Malware guide</a></li>
       <li><a href="{{ROOT}}faq/"{{CUR_faq}}>FAQ</a></li>
       <li><a href="{{REPO}}">GitHub</a></li>
     </ul>
@@ -59,7 +61,9 @@
       </div>
       <div><h3>Product</h3><ul>
         <li><a href="{{ROOT}}download/">Download</a></li>
+        <li><a href="{{ROOT}}scan/">Scan a mod online</a></li>
         <li><a href="{{ROOT}}how-it-works/">How it works</a></li>
+        <li><a href="{{ROOT}}malware/">Minecraft malware guide</a></li>
         <li><a href="{{ROOT}}faq/">FAQ</a></li>
       </ul></div>
       <div><h3>Project</h3><ul>
@@ -79,5 +83,6 @@
 </div>
 <script src="{{ROOT}}assets/js/site.js?v={{VERSION}}" defer></script>
 <script src="{{ROOT}}assets/js/bubbles.js?v={{VERSION}}" defer></script>
+{{SCRIPTS}}
 </body>
 </html>

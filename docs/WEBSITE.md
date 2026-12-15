@@ -56,3 +56,10 @@ Create `website/src/pages/<name>.html` starting with a meta block:
 ```
 Use `{{ROOT}}` for links to other pages and assets, `{{REPO}}` for the GitHub URL and `{{icon:name}}` for icons.
 The sitemap picks it up automatically.
+
+## Browser scanner and malware guide
+- `/scan/` runs the real engine in the visitor's browser: `build_site.py` zips the pure-Python engine modules into
+  `scan/engine.zip`, and `assets/js/scan-worker.js` loads it into Pyodide (from jsDelivr) inside a web worker.
+  Files never leave the visitor's computer; only the SHA-1 goes to Modrinth for the official-file check.
+- `/malware/` and one page per family are generated from `website/src/malware.json`. Add an entry there to publish a
+  new page; it is added to the sitemap automatically. Only write what public, verifiable reports support.

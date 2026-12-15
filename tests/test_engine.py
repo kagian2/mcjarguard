@@ -26,6 +26,9 @@ EXPECT = {
     "ratlike.jar": ("MALICIOUS", "Remote access trojan"),
     "cmdmap.jar": ("MALICIOUS", "Backdoor"),
     "tgstealer.jar": ("MALICIOUS", "Stealer"),
+    "indystealer.jar": ("MALICIOUS", "Stealer"),     # Java 9+ invokedynamic string concat
+    "stackkey.jar": ("MALICIOUS", "Stealer"),        # Allatori-style stack-trace keyed strings
+    "aesstealer.jar": ("MALICIOUS", "Stealer"),      # AES-encrypted strings
     "embedded.jar": ("MALICIOUS", "Loader / dropper"),
     "modpack.mrpack": ("MALICIOUS", "Stealer"),
     "clean_mod.jar": ("CLEAN", None),

@@ -3,7 +3,7 @@ setlocal
 title MCJarGuard setup
 cd /d "%~dp0"
 echo.
-echo  MCJarGuard setup - installs the optional libraries (YARA rules, drag and drop)
+echo  MCJarGuard setup - installs the optional libraries (YARA rules, drag and drop, tray protection)
 echo.
 
 rem Use the same Python that opens MCJarGuard.pyw (the "py" launcher default), else python on PATH.
@@ -40,6 +40,7 @@ echo.
 %PY% -c "import tkinter; print('  [ok] Tk interface')" || echo   [!!] Tk is missing - reinstall Python with "tcl/tk and IDLE" ticked
 %PY% -c "import yara; print('  [ok] YARA rules  (yara-python', yara.__version__ + ')')" || echo   [!!] yara-python did not import
 %PY% -c "import tkinterdnd2; print('  [ok] Drag and drop')" || echo   [!!] tkinterdnd2 did not import
+%PY% -c "import pystray, PIL; print('  [ok] Background protection (tray icon)')" || echo   [!!] pystray / Pillow did not import
 
 rem Remember which Python to use so MCJarGuard.bat and scan.bat match what was installed here.
 > "%~dp0.python" echo %PYEXE%

@@ -34,7 +34,11 @@ META = {
     "discordrpc": ("fabric.mod.json", '{"schemaVersion":1,"id":"richpresence","version":"1.0"}'),
     "cmdplugin": ("plugin.yml", "name: Heal\nmain: me.good.heal.HealPlugin\nversion: 1.0\n"),
     "ratlike": ("fabric.mod.json", '{"schemaVersion":1,"id":"ghostclient","version":"1.0"}'),
+    "indystealer": ("fabric.mod.json", '{"schemaVersion":1,"id":"perfplus","version":"1.0"}'),
+    "stackkey": ("fabric.mod.json", '{"schemaVersion":1,"id":"optcfg","version":"1.0"}'),
+    "aesstealer": ("fabric.mod.json", '{"schemaVersion":1,"id":"fpsboostcfg","version":"1.0"}'),
 }
+RELEASE = {"indystealer": "17"}  # Java 9+ target: string concatenation compiles to invokedynamic
 EXTRA = {"encpayload": {"data/cache.bin2": os.urandom(8192)},
          "ratlike": {"assets/blob.bin": os.urandom(600 * 1024)}}
 
@@ -54,7 +58,7 @@ def build():
         src_dir = os.path.join(SRC, "samples", name)
         files = [os.path.join(r, f) for r, _, fs in os.walk(src_dir) for f in fs]
         out = os.path.join(BUILD, name)
-        sh("javac", "--release", "8", "-nowarn", "-cp", stubs_out, "-d", out, *files)
+        sh("javac", "--release", RELEASE.get(name, "8"), "-nowarn", "-cp", stubs_out, "-d", out, *files)
         jar = os.path.join(OUT, f"{name}.jar")
         with zipfile.ZipFile(jar, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")

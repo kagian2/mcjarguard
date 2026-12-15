@@ -20,7 +20,10 @@
     <h3>The bytecode</h3>
     <p>For each method MCJarGuard follows which APIs are called and which constants flow into them: network requests, process launches, reflection, class loading, file access in launcher and browser folders, and Minecraft's own session and account objects.</p>
     <h3>Hidden strings</h3>
-    <p>Malware authors encrypt URLs and file paths so a simple text search finds nothing. MCJarGuard's sandboxed bytecode emulator runs only the string-building code, with a strict instruction budget and no access to files, network or reflection, and recovers the real values.</p>
+    <p>Malware authors encrypt URLs and file paths so a simple text search finds nothing. MCJarGuard's sandboxed bytecode emulator runs only the string-building code, with a strict instruction budget and no access to files, network or reflection, and recovers the real values. It handles XOR and Base64 tricks, AES-encrypted strings with a built-in key, keys taken from the stack trace (as the Allatori obfuscator does) and Java 9+ string concatenation.</p>
+
+    <h3>Is it the official file?</h3>
+    <p>With online checks on, MCJarGuard looks up each file's hash on Modrinth, and on CurseForge, MalwareBazaar and VirusTotal if you add free keys. An official, unmodified file makes a borderline "Suspicious" verdict less alarming; a hash already known as malware makes the verdict Malicious. Only hashes are sent.</p>
 
     <h2>Behaviour, not keywords</h2>
     <p>A finding on its own is weak evidence. Verdicts come from combinations that only make sense for malware, for example:</p>
