@@ -33,9 +33,14 @@ Finds account stealers, RATs, backdoors and loaders by reading the bytecode, wit
   free keys), so a tampered re-upload or known malware sample stands out. Only hashes are sent.
 - **Stays on.** Background protection in the tray, a pre-launch check for Prism / MultiMC / ATLauncher / Modrinth App,
   "Scan with MCJarGuard" in Explorer, scan history with what changed, and daily signature updates.
+- **Shows the code.** "Show code" rebuilds the flagged classes into readable Java-like code, highlights the lines that
+  caused the verdict and prints decrypted strings next to them.
+- **Checks GitHub projects.** Paste a GitHub link: the source code and the latest release jars are checked, and a
+  release that contains code missing from the source is flagged.
 - **Private and safe.** Nothing is executed and no file is uploaded. Scanning works offline.
 - **No install needed for one file:** [scan it in your browser](https://mcjarguard.vercel.app/scan/). The same engine
-  runs locally via WebAssembly.
+  runs locally via WebAssembly. Only have a hash? Use the [hash lookup](https://mcjarguard.vercel.app/lookup/).
+- **Speaks your language:** English, Español, Português, Deutsch, Français, Русский and Polski.
 
 | Catches | Examples |
 |---|---|
@@ -57,6 +62,9 @@ mcjarguard-gui
 **Windows, no terminal:** download `MCJarGuard.zip` from the [latest release](https://github.com/kagian2/mcjarguard/releases/latest),
 unzip it, double-click **`install.bat`** once, then **`MCJarGuard.bat`**. See the [download page](https://mcjarguard.vercel.app/download/).
 
+**Linux / macOS:** unzip `MCJarGuard.zip`, run `sh install.sh` once (adds MCJarGuard to your app menu / Applications
+and the file manager's right-click or "Open With" menu), then start MCJarGuard from the menu or `./mcjarguard.sh`.
+
 **Scoop:**
 ```powershell
 scoop bucket add mcjarguard https://github.com/kagian2/mcjarguard
@@ -75,6 +83,8 @@ mcjarguard history                                      # past scans and what ch
 mcjarguard watch                                        # background protection (tray icon)
 mcjarguard prelaunch                                    # launcher hook: exit 1 if the instance has malware
 mcjarguard scan mods/ --offline                         # skip online hash lookups
+mcjarguard code suspicious.jar                          # show the flagged code, decrypted strings included
+mcjarguard github https://github.com/owner/project      # check a GitHub project's source and latest release
 ```
 The exit code is non-zero when malware is found, so you can gate a server deploy or CI job on it.
 
@@ -135,9 +145,11 @@ The exit code is non-zero when malware is found, so you can gate a server deploy
 
 ## Accuracy and tests
 `tests/test_engine.py` builds 32 tiny, **inert** Java samples (never run) and checks every verdict: 24 malicious /
-vulnerable patterns (including AES-, stack-trace- and `invokedynamic`-obfuscated stealers) that must be caught and 8 clean ones, including four "looks scary but is legit" traps. New rules
-are also checked against real-world jars; the current release raised **zero** alarms on 681 popular open-source
-libraries.
+vulnerable patterns (including AES-, stack-trace- and `invokedynamic`-obfuscated stealers) that must be caught and 8
+clean ones, including four "looks scary but is legit" traps. The same samples are also checked as **source code**
+(the GitHub check), plus the code view. New rules
+are also checked against real-world jars; the current release raised **zero** alarms on 634 open-source libraries
+and build tools (including Gradle, IntelliJ and Fabric Loom), and zero on 285 open-source projects checked as source code.
 ```bash
 python tests/build_samples.py   # needs a JDK
 python tests/test_engine.py

@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import json
+import zipfile
 import logging
 import logging.handlers
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -22,6 +24,7 @@ from . import quarantine as Q
 from . import sigtools as SIG
 from tkinter import simpledialog
 from .locations import detect_locations
+from .i18n import LANGUAGES, T, set_language
 from .rules import CAT_LABELS
 from . import themes as TH
 from . import settings as S
@@ -86,6 +89,7 @@ class App:
         root.geometry("1200x820")
         root.minsize(900, 600)
         self.settings = S.load()
+        set_language(self.settings.get("language") or "")
         self.theme_var = tk.StringVar(value=self.settings.get("theme") or TH.DEFAULT)
         self.tech_var = tk.BooleanVar(value=bool(self.settings.get("technical", False)))
         self.view = "home"
@@ -104,7 +108,7 @@ class App:
         self.filter_var = tk.StringVar(value="All")
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *a: self.view == "results" and self.refresh_table())
-        self.status_var = tk.StringVar(value="Ready")
+        self.status_var = tk.StringVar(value=T("Ready"))
         self.scan_started = 0.0
         self.scan_total = 0
         self.scan_done = 0
@@ -137,6 +141,13 @@ class App:
         paths = [p for p in (initial_paths or []) if os.path.exists(p)]
         if paths:   # opened from the Explorer right-click menu
             root.after(250, lambda: self.start_scan(paths))
+        if sys.platform == "darwin":
+            # Finder "Open With", drops on the Dock icon and double-clicks arrive as Apple events, not argv
+            try:
+                root.createcommand("::tk::mac::OpenDocument", lambda *p: root.after(50, lambda: self.start_scan(list(p))))
+                root.createcommand("::tk::mac::ShowPreferences", lambda: self.settings_dialog())
+            except tk.TclError:
+                pass
         root.after(2000, self._startup_checks)
 
     # ------------------------------------------------------------------ UI
@@ -284,68 +295,70 @@ class App:
             return tk.Menu(parent, tearoff=0, bg=PANEL, fg=FG, activebackground=SELECT, activeforeground=HEAD,
                            selectcolor=ACCENT, borderwidth=0)
         f = sub()
-        f.add_command(label="Scan my Minecraft folders", command=self.quick_scan, accelerator="F5")
-        f.add_command(label="Scan files...", command=self.pick_files, accelerator="Ctrl+O")
-        f.add_command(label="Scan a folder...", command=self.pick_folder, accelerator="Ctrl+D")
+        f.add_command(label=T("Scan my Minecraft folders"), command=self.quick_scan, accelerator="F5")
+        f.add_command(label=T("Scan files..."), command=self.pick_files, accelerator="Ctrl+O")
+        f.add_command(label=T("Scan a folder..."), command=self.pick_folder, accelerator="Ctrl+D")
+        f.add_command(label=T("Scan a GitHub project..."), command=self.github_dialog, accelerator="Ctrl+G")
         self.loc_menu = sub(f)
-        f.add_cascade(label="Scan a detected location", menu=self.loc_menu)
+        f.add_cascade(label=T("Scan a detected location"), menu=self.loc_menu)
         f.add_separator()
         ex = sub(f)
-        ex.add_command(label="Open HTML report", command=self.html_report_all)
+        ex.add_command(label=T("Open HTML report"), command=self.html_report_all)
         ex.add_separator()
-        ex.add_command(label="Save HTML...", command=lambda: self.export("html"))
-        ex.add_command(label="Save JSON...", command=lambda: self.export("json"))
-        ex.add_command(label="Save CSV...", command=lambda: self.export("csv"))
-        f.add_cascade(label="Report", menu=ex)
+        ex.add_command(label=T("Save HTML..."), command=lambda: self.export("html"))
+        ex.add_command(label=T("Save JSON..."), command=lambda: self.export("json"))
+        ex.add_command(label=T("Save CSV..."), command=lambda: self.export("csv"))
+        f.add_cascade(label=T("Report"), menu=ex)
         f.add_separator()
-        f.add_command(label="New scan", command=self.new_scan, accelerator="Ctrl+N")
-        f.add_command(label="Exit", command=self._on_close)
-        mb.add_cascade(label="File", menu=f)
+        f.add_command(label=T("New scan"), command=self.new_scan, accelerator="Ctrl+N")
+        f.add_command(label=T("Exit"), command=self._on_close)
+        mb.add_cascade(label=T("File"), menu=f)
         v = sub()
         th = sub(v)
         for name in TH.THEMES:
             th.add_radiobutton(label=name, variable=self.theme_var, value=name, command=self.set_theme)
-        v.add_cascade(label="Theme", menu=th)
-        v.add_checkbutton(label="Technical details", variable=self.tech_var, command=self._toggle_tech)
-        v.add_command(label="Activity log", command=self.open_log, accelerator="Ctrl+L")
-        mb.add_cascade(label="View", menu=v)
+        v.add_cascade(label=T("Theme"), menu=th)
+        v.add_checkbutton(label=T("Technical details"), variable=self.tech_var, command=self._toggle_tech)
+        v.add_command(label=T("Activity log"), command=self.open_log, accelerator="Ctrl+L")
+        mb.add_cascade(label=T("View"), menu=v)
         t = sub()
-        t.add_command(label="Quarantine...", command=self.quarantine_manager)
-        t.add_command(label="Scan history...", command=self.history_window, accelerator="Ctrl+H")
+        t.add_command(label=T("Quarantine..."), command=self.quarantine_manager)
+        t.add_command(label=T("Scan history..."), command=self.history_window, accelerator="Ctrl+H")
         t.add_separator()
-        t.add_command(label="Protection...", command=lambda: self.settings_dialog("Protection"))
-        t.add_command(label="Settings...", command=self.settings_dialog)
+        t.add_command(label=T("Protection..."), command=lambda: self.settings_dialog("Protection"))
+        t.add_command(label=T("Settings..."), command=self.settings_dialog)
         t.add_separator()
-        t.add_checkbutton(label="Deep analysis", variable=self.deep)
-        t.add_checkbutton(label="YARA rules", variable=self.yara, command=self.reload_signatures)
-        t.add_checkbutton(label="Reuse earlier results (cache)", variable=self.use_cache)
-        t.add_command(label="Clear cache", command=self.clear_cache)
+        t.add_checkbutton(label=T("Deep analysis"), variable=self.deep)
+        t.add_checkbutton(label=T("YARA rules"), variable=self.yara, command=self.reload_signatures)
+        t.add_checkbutton(label=T("Reuse earlier results (cache)"), variable=self.use_cache)
+        t.add_command(label=T("Clear cache"), command=self.clear_cache)
         t.add_separator()
         sg = sub(t)
-        sg.add_command(label="Update signatures now", command=self.update_signatures)
-        sg.add_command(label="Database info", command=self.sig_info)
-        sg.add_command(label="Import hash list (MalwareBazaar CSV / txt)...", command=self.import_hashes)
-        sg.add_command(label="Add feed URL...", command=self.add_feed)
-        sg.add_command(label="Update feeds", command=self.refresh_feeds)
+        sg.add_command(label=T("Update signatures now"), command=self.update_signatures)
+        sg.add_command(label=T("Database info"), command=self.sig_info)
+        sg.add_command(label=T("Import hash list (MalwareBazaar CSV / txt)..."), command=self.import_hashes)
+        sg.add_command(label=T("Add feed URL..."), command=self.add_feed)
+        sg.add_command(label=T("Update feeds"), command=self.refresh_feeds)
         sg.add_separator()
-        sg.add_command(label="Edit custom signatures...", command=self.edit_signatures)
-        sg.add_command(label="Open YARA rules folder", command=self.open_yara_dir)
-        sg.add_command(label="Reload", command=self.reload_signatures)
-        t.add_cascade(label="Signatures", menu=sg)
-        mb.add_cascade(label="Tools", menu=t)
+        sg.add_command(label=T("Edit custom signatures..."), command=self.edit_signatures)
+        sg.add_command(label=T("Open YARA rules folder"), command=self.open_yara_dir)
+        sg.add_command(label=T("Reload"), command=self.reload_signatures)
+        t.add_cascade(label=T("Signatures"), menu=sg)
+        mb.add_cascade(label=T("Tools"), menu=t)
         h = sub()
-        h.add_command(label="How verdicts work", command=self.help_verdicts)
-        h.add_command(label="Report a wrong result...", command=self.report_problem)
-        h.add_command(label="Check for updates", command=lambda: self.check_updates(manual=True))
+        h.add_command(label=T("How verdicts work"), command=self.help_verdicts)
+        h.add_command(label=T("Report a wrong result..."), command=self.report_problem)
+        h.add_command(label=T("Check for updates"), command=lambda: self.check_updates(manual=True))
         h.add_separator()
-        h.add_command(label="About MCJarGuard", command=self.about)
-        mb.add_cascade(label="Help", menu=h)
+        h.add_command(label=T("About MCJarGuard"), command=self.about)
+        mb.add_cascade(label=T("Help"), menu=h)
         self.root.config(menu=mb)
         self.root.bind("<Control-o>", lambda e: self.pick_files())
         self.root.bind("<Control-d>", lambda e: self.pick_folder())
         self.root.bind("<Control-n>", lambda e: self.new_scan())
         self.root.bind("<Control-l>", lambda e: self.open_log())
         self.root.bind("<Control-h>", lambda e: self.history_window())
+        self.root.bind("<Control-g>", lambda e: self.github_dialog())
         self.root.bind("<F5>", lambda e: self.quick_scan())
 
     # ------------------------------------------------------------------ layout
@@ -382,7 +395,7 @@ class App:
         tk.Label(bar, textvariable=self.status_var, bg=BG, fg=MUTED, font=F_SM, anchor="w").pack(side="left")
         self.update_lbl = self._link(bar, "", lambda: webbrowser.open(self.update_url), font=F_SM)
         self.update_url = ""
-        lg = tk.Label(bar, text="Activity log", bg=BG, fg=MUTED, font=F_SM, cursor="hand2")
+        lg = tk.Label(bar, text=T("Activity log"), bg=BG, fg=MUTED, font=F_SM, cursor="hand2")
         lg.pack(side="right")
         lg.bind("<Button-1>", lambda e: self.open_log())
         lg.bind("<Enter>", lambda e: lg.configure(fg=ACCENT))
@@ -404,8 +417,8 @@ class App:
         h = self.home = tk.Frame(self.main, bg=BG)
         col = tk.Frame(h, bg=BG)
         col.place(relx=0.5, rely=0.44, anchor="center")
-        tk.Label(col, text="Check your mods and plugins", bg=BG, fg=HEAD, font=F_H1).pack()
-        tk.Label(col, text="MCJarGuard looks inside .jar files for stealers, RATs and backdoors without running them.",
+        tk.Label(col, text=T("Check your mods and plugins"), bg=BG, fg=HEAD, font=F_H1).pack()
+        tk.Label(col, text=T("MCJarGuard looks inside .jar files for stealers, RATs and backdoors without running them."),
                  bg=BG, fg=MUTED, font=FONT).pack(pady=(6, 26))
         self.drop = tk.Canvas(col, width=600, height=176, bg=BG, highlightthickness=0, cursor="hand2")
         self.drop.pack()
@@ -415,7 +428,7 @@ class App:
         self.drop.bind("<Button-1>", lambda e: self.pick_files())
         acts = tk.Frame(col, bg=BG)
         acts.pack(pady=(26, 0))
-        ttk.Button(acts, text="Scan my Minecraft folders", style="Big.Accent.TButton",
+        ttk.Button(acts, text=T("Scan my Minecraft folders"), style="Big.Accent.TButton",
                    command=self.quick_scan).pack()
         self.loc_lbl = tk.Label(col, text="", bg=BG, fg=MUTED, font=F_SM, wraplength=560, justify="center")
         self.loc_lbl.pack(pady=(10, 0))
@@ -424,6 +437,8 @@ class App:
         self._link(alt, "Choose files", self.pick_files, font=F_SM).pack(side="left")
         tk.Label(alt, text="  or  ", bg=BG, fg=MUTED, font=F_SM).pack(side="left")
         self._link(alt, "choose a folder", self.pick_folder, font=F_SM).pack(side="left")
+        tk.Label(alt, text="  or  ", bg=BG, fg=MUTED, font=F_SM).pack(side="left")
+        self._link(alt, "check a GitHub project", self.github_dialog, font=F_SM).pack(side="left")
 
     def _draw_drop(self, hot: bool):
         c = self.drop
@@ -438,16 +453,16 @@ class App:
                 a = math.radians(a0 + k)
                 pts += [cx + r * math.cos(a), cy + r * math.sin(a)]
         c.create_polygon(pts, fill=fill, outline=col, width=2, dash=(6, 5), smooth=False)
-        c.create_text(w / 2, h / 2 - 12, text="Drop .jar files or folders here", fill=HEAD if hot else FG,
+        c.create_text(w / 2, h / 2 - 12, text=T("Drop .jar files or folders here"), fill=HEAD if hot else FG,
                       font=("Segoe UI Semibold", 12))
-        c.create_text(w / 2, h / 2 + 16, text="or click to choose files", fill=MUTED, font=F_SM)
+        c.create_text(w / 2, h / 2 + 16, text=T("or click to choose files"), fill=MUTED, font=F_SM)
 
     # ---- scanning ----
     def _build_scanning(self):
         s = self.scanv = tk.Frame(self.main, bg=BG)
         col = tk.Frame(s, bg=BG, width=600)
         col.place(relx=0.5, rely=0.42, anchor="center")
-        self.phase_lbl = tk.Label(col, text="Scanning", bg=BG, fg=HEAD, font=F_H1, anchor="w")
+        self.phase_lbl = tk.Label(col, text=T("Scanning"), bg=BG, fg=HEAD, font=F_H1, anchor="w")
         self.phase_lbl.pack(fill="x")
         self.file_lbl = tk.Label(col, text="", bg=BG, fg=MUTED, font=F_SM, anchor="w", width=84)
         self.file_lbl.pack(fill="x", pady=(4, 18))
@@ -463,7 +478,7 @@ class App:
         self.threat_lbl = tk.Label(col, text="", bg=BG, fg=DANGER, font=FONT_B, anchor="w")
         self.threat_lbl.pack(fill="x", pady=(2, 0))
         self.speed_lbl = self.detail_lbl  # one line of progress detail is enough
-        self.btn_stop = ttk.Button(col, text="Stop", command=self.stop)
+        self.btn_stop = ttk.Button(col, text=T("Stop"), command=self.stop)
         self.btn_stop.pack(anchor="w", pady=(22, 0))
 
     # ---- results ----
@@ -484,8 +499,8 @@ class App:
         self.head_diff.pack(anchor="w", pady=(2, 0))
         ha = tk.Frame(hd, bg=BG)
         ha.pack(side="right")
-        ttk.Button(ha, text="New scan", command=self.new_scan).pack(side="right")
-        self.btn_qall = ttk.Button(ha, text="Quarantine threats", style="Danger.TButton",
+        ttk.Button(ha, text=T("New scan"), command=self.new_scan).pack(side="right")
+        self.btn_qall = ttk.Button(ha, text=T("Quarantine threats"), style="Danger.TButton",
                                    command=self.quarantine_all_threats)
         # body: list | details
         body = ttk.PanedWindow(r, orient="horizontal")
@@ -526,15 +541,16 @@ class App:
         self.d_verdict.pack(anchor="w", pady=(2, 0))
         self.d_acts = tk.Frame(right, bg=PANEL)
         self.d_acts.pack(fill="x", padx=20, pady=(12, 4))
-        self.btn_quar = ttk.Button(self.d_acts, text="Quarantine", style="Danger.TButton",
+        self.btn_quar = ttk.Button(self.d_acts, text=T("Quarantine"), style="Danger.TButton",
                                    command=self.quarantine_selected)
-        self.btn_rep = ttk.Button(self.d_acts, text="Open report", command=self.view_report)
-        mbtn = ttk.Menubutton(self.d_acts, text="More")
+        self.btn_rep = ttk.Button(self.d_acts, text=T("Open report"), command=self.view_report)
+        self.btn_code = ttk.Button(self.d_acts, text=T("Show code"), command=self.code_window)
+        mbtn = ttk.Menubutton(self.d_acts, text=T("More"))
         mm = tk.Menu(mbtn, tearoff=0, bg=PANEL, fg=FG, activebackground=SELECT, activeforeground=HEAD)
         self._fill_more_menu(mm)
         mbtn["menu"] = mm
         self.btn_more = mbtn
-        self.action_btns = [self.btn_quar, self.btn_rep, self.btn_more]
+        self.action_btns = [self.btn_quar, self.btn_rep, self.btn_code, self.btn_more]
         tk.Frame(right, bg=BORDER, height=1).pack(fill="x", padx=20, pady=(10, 0))
         self.d_split = ttk.PanedWindow(right, orient="vertical")
         self.d_split.pack(fill="both", expand=True)
@@ -547,9 +563,9 @@ class App:
         self.nb = nb
         ff = ttk.Frame(nb)
         self.ftree = ttk.Treeview(ff, columns=("cat", "weight"), show="tree headings")
-        self.ftree.heading("#0", text="Finding")
-        self.ftree.heading("cat", text="Category")
-        self.ftree.heading("weight", text="Weight")
+        self.ftree.heading("#0", text=T("Finding"))
+        self.ftree.heading("cat", text=T("Category"))
+        self.ftree.heading("weight", text=T("Weight"))
         self.ftree.column("#0", width=420, stretch=True)
         self.ftree.column("cat", width=160, stretch=False)
         self.ftree.column("weight", width=60, anchor="center", stretch=False)
@@ -561,9 +577,9 @@ class App:
         self.ftree.configure(yscrollcommand=fsb.set)
         self.ftree.pack(side="left", fill="both", expand=True)
         fsb.pack(side="right", fill="y")
-        nb.add(ff, text="Findings")
+        nb.add(ff, text=T("Findings"))
         self.txt_ind = self._text(nb)
-        nb.add(self.txt_ind.master, text="Network")
+        nb.add(self.txt_ind.master, text=T("Network"))
         self.txt_raw = self._text(nb, mono=True)
         nb.add(self.txt_raw.master, text="JSON")
         self._toggle_tech(save=False)
@@ -623,7 +639,7 @@ class App:
             v.pack_forget()
         {"home": self.home, "scan": self.scanv, "results": self.resv}[name].pack(fill="both", expand=True)
         if name == "home":
-            self.status_var.set("Ready")
+            self.status_var.set(T("Ready"))
 
     def _text(self, parent, mono=False, bg=None):
         fr = tk.Frame(parent, bg=bg or PANEL)
@@ -668,8 +684,8 @@ class App:
         for label, p in self.locations:
             self.loc_menu.add_command(label=f"{label}   ({p})", command=lambda p=p: self.start_scan([p]))
         if not self.locations:
-            self.loc_menu.add_command(label="No Minecraft folders found", state="disabled")
-            self.loc_lbl.configure(text="No Minecraft folders were found automatically. Choose files or a folder.")
+            self.loc_menu.add_command(label=T("No Minecraft folders found"), state="disabled")
+            self.loc_lbl.configure(text=T("No Minecraft folders were found automatically. Choose files or a folder."))
         else:
             names = ", ".join(l for l, _ in self.locations[:5]) + (" ..." if len(self.locations) > 5 else "")
             self.loc_lbl.configure(text=f"Looks in: {names}")
@@ -678,13 +694,13 @@ class App:
 
     # ------------------------------------------------------------ scanning
     def pick_files(self):
-        fs = filedialog.askopenfilenames(title="Select mods / plugins", filetypes=[
+        fs = filedialog.askopenfilenames(title=T("Select mods / plugins"), filetypes=[
             ("Mods, plugins, packs", "*.jar *.zip *.mrpack *.litemod *.class *.sk *.js *.disabled"), ("All files", "*.*")])
         if fs:
             self.start_scan(list(fs))
 
     def pick_folder(self):
-        d = filedialog.askdirectory(title="Select a mods / plugins / instance folder")
+        d = filedialog.askdirectory(title=T("Select a mods / plugins / instance folder"))
         if d:
             self.start_scan([d])
 
@@ -709,7 +725,7 @@ class App:
         E.OPTIONS["yara"] = self.yara.get()
         self.scanning = True
         self.cancel_flag = False
-        self.btn_stop.configure(state="normal", text="Stop")
+        self.btn_stop.configure(state="normal", text=T("Stop"))
         self.detail_lbl.configure(text="")
         self.file_lbl.configure(text="")
         self.pct_lbl.configure(text="")
@@ -722,7 +738,7 @@ class App:
         self.phase = "collect"
         self.bar.configure(style="Big.Horizontal.TProgressbar", mode="indeterminate")
         self.bar.start(12)
-        self.phase_lbl.configure(text="Looking for mods and plugins...")
+        self.phase_lbl.configure(text=T("Looking for mods and plugins..."))
         self.threat_lbl.configure(text="")
         self.status_var.set("")
         use_cache = self.use_cache.get()
@@ -756,9 +772,96 @@ class App:
 
         threading.Thread(target=run, daemon=True).start()
 
+    def github_dialog(self):
+        """Ask for a GitHub project and scan its source code and latest release."""
+        if self.scanning:
+            return
+        w = tk.Toplevel(self.root, bg=PANEL)
+        w.title("Check a GitHub project")
+        w.resizable(False, False)
+        w.transient(self.root)
+        fr = tk.Frame(w, bg=PANEL, padx=24, pady=20)
+        fr.pack(fill="both")
+        tk.Label(fr, text=T("Check a GitHub project"), bg=PANEL, fg=HEAD, font=("Segoe UI Semibold", 14)).pack(anchor="w")
+        tk.Label(fr, text=T("Paste a link to a Java / Minecraft project. MCJarGuard downloads its source code and the jars\n"
+                          "of its latest release, checks both, and tells you if the release contains code that isn't in\n"
+                          "the source. Nothing is run."), bg=PANEL, fg=MUTED, font=F_SM, justify="left").pack(anchor="w",
+                                                                                                    pady=(4, 12))
+        var = tk.StringVar()
+        try:
+            clip = self.root.clipboard_get().strip()
+            if "github.com/" in clip and len(clip) < 300:
+                var.set(clip)
+        except tk.TclError:
+            pass
+        ent = ttk.Entry(fr, textvariable=var, width=64)
+        ent.pack(fill="x")
+        ent.focus_set()
+        rel = tk.BooleanVar(value=True)
+        ttk.Checkbutton(fr, text=T("Also check the jars of the latest release"), variable=rel).pack(anchor="w", pady=(10, 0))
+        err = tk.Label(fr, text="", bg=PANEL, fg=DANGER, font=F_SM, justify="left", wraplength=480)
+        err.pack(anchor="w", pady=(6, 0))
+        bar = tk.Frame(fr, bg=PANEL)
+        bar.pack(fill="x", pady=(14, 0))
+
+        def go(*_a):
+            from . import github
+            spec = var.get().strip()
+            try:
+                github.parse_repo(spec)
+            except github.GitHubError as ex:
+                err.configure(text=str(ex))
+                return
+            w.destroy()
+            self.start_github(spec, rel.get())
+        ttk.Button(bar, text=T("Check project"), style="Accent.TButton", command=go).pack(side="right")
+        ttk.Button(bar, text=T("Cancel"), command=w.destroy).pack(side="right", padx=8)
+        w.bind("<Return>", go)
+        w.bind("<Escape>", lambda e: w.destroy())
+
+    def start_github(self, spec: str, releases: bool = True):
+        if self.scanning:
+            return
+        self.reports.clear()
+        self._scan_roots = [spec]
+        self.show_view("scan")
+        E.OPTIONS["deep"] = self.deep.get()
+        E.OPTIONS["yara"] = self.yara.get()
+        self.scanning = True
+        self.cancel_flag = False
+        self.btn_stop.configure(state="normal", text=T("Stop"))
+        for lbl in (self.detail_lbl, self.file_lbl, self.pct_lbl, self.threat_lbl):
+            lbl.configure(text="")
+        self.scan_started = time.perf_counter()
+        self._scan_new = []
+        self.scan_total = self.scan_done = self.bytes_total = self.bytes_done = self.threats_live = 0
+        self.jobs_done = self.jobs_total = 0
+        self.current_file = ""
+        self.phase = "collect"
+        self.bar.configure(style="Big.Horizontal.TProgressbar", mode="indeterminate")
+        self.bar.start(12)
+        self.phase_lbl.configure(text=T("Contacting GitHub..."))
+        self.log("INFO", f"GitHub project check requested: {spec}")
+        token = (S.load().get("github_token") or "").strip()
+
+        def run():
+            from . import github
+            try:
+                res = github.scan_repo(spec, token=token, releases=releases,
+                                       progress=lambda m: self.q.put(("ghstatus", m)),
+                                       cancel=lambda: self.cancel_flag)
+                for r in res["reports"]:
+                    self.q.put(("result", r))
+            except github.GitHubError as ex:
+                self.q.put(("error", str(ex)))
+            except Exception as ex:
+                self.q.put(("error", f"{type(ex).__name__}: {ex}"))
+            self.q.put(("done", False))
+        threading.Thread(target=run, daemon=True).start()
+
     def stop(self):
         self.cancel_flag = True
-        self.phase_lbl.configure(text="Stopping...")
+        self.phase_lbl.configure(text=T("Stopping..."))
         self.btn_stop.configure(state="disabled")
         self.log("WARN", "Stop requested - finishing files already in progress")
 
@@ -824,6 +927,9 @@ class App:
                     self.log(msg[1], msg[2])
                     if len(msg) > 3 and msg[3]:
                         self.status_var.set(msg[2])
+                elif kind == "ghstatus":
+                    self.phase_lbl.configure(text=msg[1])
+                    self.log("INFO", msg[1])
                 elif kind == "reload":
                     E.init_engine()
                 elif kind == "vt":
@@ -1007,7 +1113,7 @@ class App:
         if not self.reports:
             self.show_view("home")
             if not silent:
-                self.status_var.set("No mods, plugins or packs (.jar .zip .mrpack ...) were found there.")
+                self.status_var.set(T("No mods, plugins or packs (.jar .zip .mrpack ...) were found there."))
             return
         self.refresh_table()
         self.show_view("results")
@@ -1131,6 +1237,8 @@ class App:
         else:
             self.btn_rep.configure(style="TButton")
         self.btn_rep.pack(side="left", padx=(0, 8))
+        if len(sel) == 1 and r.verdict != "CLEAN" and self._code_locs(r):
+            self.btn_code.pack(side="left", padx=(0, 8))
         self.btn_more.pack(side="left")
 
 
@@ -1138,8 +1246,8 @@ class App:
     def show_summary(self):
         """Details panel with no file selected."""
         self._set_actions([])
-        self.d_name.configure(text="Select a file")
-        self.d_verdict.configure(text="Its verdict, what it does and what to do appear here.", fg=MUTED, font=FONT)
+        self.d_name.configure(text=T("Select a file"))
+        self.d_verdict.configure(text=T("Its verdict, what it does and what to do appear here."), fg=MUTED, font=FONT)
         self._set_text(self.txt_overview, [])
         if hasattr(self, "ftree"):
             self.ftree.delete(*self.ftree.get_children())
@@ -1155,8 +1263,8 @@ class App:
         self._set_actions(sel)
         self.d_name.configure(text=r.name if len(sel) == 1 else f"{r.name}  (+{len(sel) - 1} more selected)")
         what = ", ".join(r.threats) if r.threats else ""
-        label = {"MALICIOUS": "Malicious", "LIKELY MALICIOUS": "Likely malicious", "SUSPICIOUS": "Suspicious",
-                 "LOW RISK": "Low risk", "CLEAN": "Clean"}[r.verdict]
+        label = T({"MALICIOUS": "Malicious", "LIKELY MALICIOUS": "Likely malicious", "SUSPICIOUS": "Suspicious",
+                   "LOW RISK": "Low risk", "CLEAN": "Clean"}[r.verdict])
         self.d_verdict.configure(text=f"{label}" + (f"  ·  {what}" if what else "") + f"  ·  risk {r.score}/100",
                                  fg=VCOL.get(r.verdict, FG), font=FONT_B)
         self._set_text(self.txt_overview, self._plain_parts(r))
@@ -1269,7 +1377,7 @@ class App:
         if sel:
             self.root.clipboard_clear()
             self.root.clipboard_append("\n".join(r.sha256 for r in sel))
-            self.status_var.set("SHA-256 copied.")
+            self.status_var.set(T("SHA-256 copied."))
 
     def virustotal(self):
         sel = self.selected()
@@ -1408,18 +1516,18 @@ class App:
             def copy(txt=plain):
                 self.root.clipboard_clear()
                 self.root.clipboard_append(txt)
-                self.status_var.set("Report copied to clipboard.")
+                self.status_var.set(T("Report copied to clipboard."))
 
-            ttk.Button(bar, text="Open as HTML", style="Accent.TButton",
+            ttk.Button(bar, text=T("Open as HTML"), style="Accent.TButton",
                        command=lambda r=r: self._open_html([r], r.name)).pack(side="left")
-            ttk.Button(bar, text="Save HTML...", command=lambda r=r: self._save_one(r, "html")).pack(side="left", padx=4)
-            ttk.Button(bar, text="Save JSON...", command=lambda r=r: self._save_one(r, "json")).pack(side="left")
-            ttk.Button(bar, text="Copy text", command=copy).pack(side="left", padx=4)
-            ttk.Button(bar, text="Show in folder", command=lambda r=r: self._reveal(r.path)).pack(side="left")
+            ttk.Button(bar, text=T("Save HTML..."), command=lambda r=r: self._save_one(r, "html")).pack(side="left", padx=4)
+            ttk.Button(bar, text=T("Save JSON..."), command=lambda r=r: self._save_one(r, "json")).pack(side="left")
+            ttk.Button(bar, text=T("Copy text"), command=copy).pack(side="left", padx=4)
+            ttk.Button(bar, text=T("Show in folder"), command=lambda r=r: self._reveal(r.path)).pack(side="left")
             ttk.Button(bar, text="VirusTotal",
                        command=lambda r=r: webbrowser.open(f"https://www.virustotal.com/gui/file/{r.sha256}")
                        ).pack(side="left", padx=4)
-            ttk.Button(bar, text="Close", command=win.destroy).pack(side="right")
+            ttk.Button(bar, text=T("Close"), command=win.destroy).pack(side="right")
             if r.verdict != "CLEAN" and os.path.exists(r.path):
                 def quar(r=r, w=win):
                     if messagebox.askyesno("Quarantine", f"Move {r.name} to quarantine?", parent=w):
@@ -1427,12 +1535,110 @@ class App:
                             self.refresh_table()
                             self._update_tiles()
                             w.destroy()
-                ttk.Button(bar, text="Quarantine", style="Danger.TButton", command=quar).pack(side="right", padx=6)
+                ttk.Button(bar, text=T("Quarantine"), style="Danger.TButton", command=quar).pack(side="right", padx=6)
             t = self._text(win)
             t.master.pack(fill="both", expand=True, padx=10, pady=(0, 10))
             self._set_text(t, parts)
             win.bind("<Escape>", lambda e, w=win: w.destroy())
             self.log("DEBUG", f"Opened report for {r.name}")
+
+    @staticmethod
+    def _code_locs(r: E.FileReport) -> list:
+        from . import codeview
+        if not os.path.exists(r.path):
+            return []
+        sub = E.FileReport.from_dict(r.to_dict())
+        sub.findings = [f for f in r.findings if f.weight >= 8 or f.category == "ioc"]
+        return codeview.class_locations(sub)
+
+    def code_window(self):
+        """Readable code of the flagged classes, with the lines behind each finding highlighted."""
+        from . import codeview
+        sel = self.selected()
+        if not sel:
+            return
+        r = sel[0]
+        locs = self._code_locs(r)
+        if not locs:
+            messagebox.showinfo("Show code", "There is no flagged code to show for this file.")
+            return
+        w = tk.Toplevel(self.root, bg=BG)
+        w.title(f"Code - {r.name}")
+        w.geometry("1180x760")
+        top = tk.Frame(w, bg=BG)
+        top.pack(fill="x", padx=16, pady=(14, 6))
+        tk.Label(top, text=T("The code behind the verdict"), bg=BG, fg=HEAD, font=("Segoe UI Semibold", 14)).pack(anchor="w")
+        tk.Label(top, text=T("Rebuilt from the bytecode for reading. Nothing was run. Highlighted lines are the "
+                           "reasons it was flagged; decrypted strings are shown as /* = \"...\" */."),
+                 bg=BG, fg=MUTED, font=F_SM, anchor="w", justify="left").pack(anchor="w", pady=(2, 0))
+        bar = tk.Frame(w, bg=BG)
+        bar.pack(fill="x", padx=16, pady=(4, 8))
+        only = tk.BooleanVar(value=True)
+        body = ttk.PanedWindow(w, orient="horizontal")
+        body.pack(fill="both", expand=True, padx=16, pady=(0, 14))
+        lf = tk.Frame(body, bg=PANEL)
+        lb = tk.Listbox(lf, bg=PANEL, fg=FG, selectbackground=SELECT, selectforeground=HEAD, relief="flat",
+                        highlightthickness=0, borderwidth=0, font=FONT, activestyle="none", exportselection=False)
+        lb.pack(fill="both", expand=True, padx=6, pady=6)
+        for l in locs:
+            parts = l.split("!/")
+            lb.insert("end", re.sub(r"\.class$", "", parts[-1].rsplit("/", 1)[-1]) +
+                      (f"   ({parts[0].rsplit('/', 1)[-1]})" if len(parts) > 1 else ""))
+        cf = tk.Frame(body, bg=PANEL)
+        t = tk.Text(cf, bg=PANEL, fg=FG, relief="flat", wrap="none", font=("Consolas", 10), padx=14, pady=10,
+                    insertbackground=FG, selectbackground=SELECT, highlightthickness=0, borderwidth=0)
+        ys = ttk.Scrollbar(cf, orient="vertical", command=t.yview)
+        xs = ttk.Scrollbar(cf, orient="horizontal", command=t.xview)
+        t.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
+        ys.pack(side="right", fill="y")
+        xs.pack(side="bottom", fill="x")
+        t.pack(fill="both", expand=True)
+        t.tag_configure("hot", background="#3a1620" if DARK else "#ffe4e8", foreground=HEAD)
+        t.tag_configure("note", foreground=DANGER, font=("Segoe UI Semibold", 9))
+        t.tag_configure("comment", foreground=MUTED)
+        t.tag_configure("head", foreground=ACCENT)
+        if len(locs) > 1:
+            body.add(lf, weight=1)
+        body.add(cf, weight=5)
+        cache: dict = {}
+
+        def show(*_a):
+            i = lb.curselection()[0] if lb.curselection() else 0
+            loc = locs[i]
+            if loc not in cache:
+                try:
+                    data = codeview.load_class(r.path, loc)
+                    cache[loc] = (codeview.render_any(data, r.findings, loc),
+                                  codeview.snippets(data, r.findings, loc, limit=400))
+                except (OSError, KeyError, ValueError, zipfile.BadZipFile) as ex:
+                    cache[loc] = ([(f"// Could not open {loc}: {ex}", "comment", "")],) * 2
+            rows = cache[loc][1 if only.get() else 0] or cache[loc][0]
+            t.configure(state="normal")
+            t.delete("1.0", "end")
+            first = None
+            for text_, kind, note in rows:
+                start = t.index("end-1c")
+                t.insert("end", text_, kind or "")
+                if kind == "hot":
+                    first = first or start
+                    t.insert("end", "    \u2190 " + note, "note")
+                t.insert("end", "\n")
+            t.configure(state="disabled")
+            if first:
+                t.see(first)
+
+        def copy():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(t.get("1.0", "end-1c"))
+            self.status_var.set(T("Code copied to clipboard."))
+
+        ttk.Checkbutton(bar, text=T("Only flagged parts"), variable=only, command=show).pack(side="left")
+        ttk.Button(bar, text=T("Copy"), command=copy).pack(side="left", padx=8)
+        ttk.Button(bar, text=T("Close"), command=w.destroy).pack(side="right")
+        lb.bind("<<ListboxSelect>>", show)
+        lb.selection_set(0)
+        show()
+        w.bind("<Escape>", lambda e: w.destroy())
 
     def _reveal(self, p):
         if not os.path.exists(p):
@@ -1445,7 +1651,7 @@ class App:
         else:
             subprocess.Popen(["xdg-open", os.path.dirname(p)])
 
-    def _open_html(self, rs, label="results"):
+    def _open_html(self, rs, label=T("results")):
         d = os.path.join(E.data_dir(), "reports")
         os.makedirs(d, exist_ok=True)
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in label)[:60]
@@ -1501,7 +1707,7 @@ class App:
 
     def clear_cache(self):
         E.ScanCache().clear()
-        self.status_var.set("Cache cleared.")
+        self.status_var.set(T("Cache cleared."))
         self.log("INFO", "Result cache cleared")
 
     def edit_signatures(self):
@@ -1511,7 +1717,7 @@ class App:
             os.startfile(path)  # noqa
         else:
             subprocess.Popen(["xdg-open" if sys.platform != "darwin" else "open", path])
-        self.status_var.set("Edit signatures.json, save it, then use Tools > Reload signatures.")
+        self.status_var.set(T("Edit signatures.json, save it, then use Tools > Reload signatures."))
 
     def reload_signatures(self):
         E.init_engine(options={"yara": self.yara.get()})
@@ -1537,7 +1743,7 @@ class App:
             f"Signature feeds:          {i['feeds']}"]))
 
     def import_hashes(self):
-        p = filedialog.askopenfilename(title="Hash list (MalwareBazaar CSV export, or one SHA-256 per line)",
+        p = filedialog.askopenfilename(title=T("Hash list (MalwareBazaar CSV export, or one SHA-256 per line)"),
                                        filetypes=[("Hash lists", "*.csv *.txt *.tsv"), ("All files", "*.*")])
         if p:
             n = SIG.import_hashes(p)
@@ -1615,9 +1821,9 @@ class App:
 
         bf = ttk.Frame(w, padding=10)
         bf.pack(fill="x")
-        ttk.Button(bf, text="Restore", command=restore).pack(side="left")
-        ttk.Button(bf, text="Delete permanently", style="Danger.TButton", command=delete).pack(side="left", padx=8)
-        ttk.Button(bf, text="Open quarantine folder", command=lambda: os.startfile(Q.qdir()) if sys.platform == "win32"
+        ttk.Button(bf, text=T("Restore"), command=restore).pack(side="left")
+        ttk.Button(bf, text=T("Delete permanently"), style="Danger.TButton", command=delete).pack(side="left", padx=8)
+        ttk.Button(bf, text=T("Open quarantine folder"), command=lambda: os.startfile(Q.qdir()) if sys.platform == "win32"
                    else subprocess.Popen(["xdg-open", Q.qdir()])).pack(side="right")
         load()
 
@@ -1642,7 +1848,7 @@ class App:
                              ("Scanned files are only read, never executed.\nThe bytecode emulator is a sandboxed "
                               "interpreter with no file, network or reflection access.", MUTED, ("Segoe UI", 9))):
             tk.Label(w, text=txt, bg=PANEL, fg=fg, font=fnt, justify="center").pack(padx=36, pady=3)
-        ttk.Button(w, text="Close", style="Accent.TButton", command=w.destroy).pack(pady=(14, 22))
+        ttk.Button(w, text=T("Close"), style="Accent.TButton", command=w.destroy).pack(pady=(14, 22))
         w.bind("<Escape>", lambda e: w.destroy())
 
     def help_verdicts(self):
@@ -1685,10 +1891,10 @@ class App:
         lv.bind("<<ComboboxSelected>>", lambda e: self._render_log())
         le = ttk.Entry(bar, textvariable=self.log_search, width=26)
         le.pack(side="left", padx=8)
-        ttk.Checkbutton(bar, text="Follow", variable=self.autoscroll).pack(side="left")
-        ttk.Button(bar, text="Open log folder", command=self.open_log_dir).pack(side="right")
-        ttk.Button(bar, text="Save...", command=self.save_log).pack(side="right", padx=6)
-        ttk.Button(bar, text="Clear", command=self.clear_log).pack(side="right")
+        ttk.Checkbutton(bar, text=T("Follow"), variable=self.autoscroll).pack(side="left")
+        ttk.Button(bar, text=T("Open log folder"), command=self.open_log_dir).pack(side="right")
+        ttk.Button(bar, text=T("Save..."), command=self.save_log).pack(side="right", padx=6)
+        ttk.Button(bar, text=T("Clear"), command=self.clear_log).pack(side="right")
         tfr = tk.Frame(w, bg=BG)
         tfr.pack(fill="both", expand=True, padx=12, pady=(0, 12))
         self.logtxt = tk.Text(tfr, bg=LOG_BG, fg=FG, insertbackground=FG, relief="flat", wrap="none",
@@ -1777,7 +1983,12 @@ class App:
         src = (r.online or {}).get("source")
         if src:
             meta.insert(0, ("Source", f"Official {src['site']} file: {src['title']} {src.get('version', '')}".strip()))
-        elif (r.online or {}).get("lookalike"):
+        gh = r.metadata.get("github")
+        if isinstance(gh, dict) and gh.get("full_name"):
+            meta.insert(0, ("GitHub", f"{gh['full_name']}  ·  {gh.get('stars', 0)} stars  ·  created "
+                                      f"{str(gh.get('created', ''))[:10]}" +
+                                      (f"  ·  release {gh['release']}" if gh.get("release") else "")))
+        if (r.online or {}).get("lookalike") and not src:
             meta.insert(0, ("Source", "Not an official Modrinth file (a project with this id exists there)"))
         meta.append(("SHA-256", r.sha256))
         for k, v in meta:
@@ -1819,7 +2030,7 @@ class App:
                 self.q.put(("online", {"infos": {}}))
         if cfg.get("online_modrinth", True) or cfg.get("curseforge_key") or cfg.get("malwarebazaar_key") \
                 or cfg.get("virustotal_key"):
-            self.status_var.set("Checking files against Modrinth and malware databases...")
+            self.status_var.set(T("Checking files against Modrinth and malware databases..."))
             self._pending_hist = (reps, roots, dt)
             threading.Thread(target=work, daemon=True).start()
         else:
@@ -1898,7 +2109,7 @@ class App:
 
     def update_signatures(self):
         from . import updates
-        self.status_var.set("Downloading the latest signatures...")
+        self.status_var.set(T("Downloading the latest signatures..."))
 
         def work():
             try:
@@ -1919,9 +2130,9 @@ class App:
         lf = tk.Frame(pw, bg=BG)
         pw.add(lf, weight=2)
         tv = ttk.Treeview(lf, columns=("files", "threats"), show="tree headings", selectmode="browse")
-        tv.heading("#0", text="Scan")
-        tv.heading("files", text="Files")
-        tv.heading("threats", text="Threats")
+        tv.heading("#0", text=T("Scan"))
+        tv.heading("files", text=T("Files"))
+        tv.heading("threats", text=T("Threats"))
         tv.column("#0", width=190)
         tv.column("files", width=60, anchor="e", stretch=False)
         tv.column("threats", width=70, anchor="e", stretch=False)
@@ -2030,7 +2241,7 @@ class App:
             f = tk.Frame(nb, bg=PANEL)
             inner = tk.Frame(f, bg=PANEL)
             inner.pack(fill="both", expand=True, padx=20, pady=16)
-            nb.add(f, text=name)
+            nb.add(f, text=T(name))
             tabs[name] = f
             return inner
 
@@ -2043,10 +2254,10 @@ class App:
 
         # -- online checks
         o = page("Online checks")
-        note(o, "Only file hashes are sent - never your files. Results are cached so rescans stay fast.")
+        note(o, T("Only file hashes are sent - never your files. Results are cached so rescans stay fast."))
         v_mr = tk.BooleanVar(value=bool(cfg.get("online_modrinth", True)))
-        ttk.Checkbutton(o, text="Verify files against Modrinth (no account needed)", variable=v_mr).pack(anchor="w")
-        note(o, "A match proves the jar is byte-for-byte the file its author published, not a modified re-upload.")
+        ttk.Checkbutton(o, text=T("Verify files against Modrinth (no account needed)"), variable=v_mr).pack(anchor="w")
+        note(o, T("A match proves the jar is byte-for-byte the file its author published, not a modified re-upload."))
         keys = {}
         for k, label, link, hint in (
                 ("curseforge_key", "CurseForge API key", "https://console.curseforge.com/",
@@ -2054,7 +2265,9 @@ class App:
                 ("malwarebazaar_key", "MalwareBazaar Auth-Key", "https://auth.abuse.ch/",
                  "Checks unverified files against abuse.ch's database of known malware. Free key."),
                 ("virustotal_key", "VirusTotal API key", "https://www.virustotal.com/gui/my-apikey",
-                 "Double-checks files MCJarGuard flagged (up to 4 per scan on the free plan).")):
+                 "Double-checks files MCJarGuard flagged (up to 4 per scan on the free plan)."),
+                ("github_token", "GitHub token (optional)", "https://github.com/settings/personal-access-tokens",
+                 "Only needed if you check many GitHub projects in an hour. A token with no permissions is enough.")):
             head(o, label)
             row = tk.Frame(o, bg=PANEL)
             row.pack(fill="x")
@@ -2067,71 +2280,83 @@ class App:
 
         # -- protection
         pr = page("Protection")
-        head(pr, "Background protection")
-        note(pr, "A small tray icon checks every jar that lands in your mods, plugins and Downloads folders, and "
-                 "warns you before Minecraft ever loads it.")
+        head(pr, T("Background protection"))
+        note(pr, T("A small tray icon checks every jar that lands in your mods, plugins and Downloads folders, and "
+                 "warns you before Minecraft ever loads it."))
         v_bg = tk.BooleanVar(value=WT.is_running() or INT.autostart_enabled())
-        ttk.Checkbutton(pr, text="Protect my mods in the background (starts with Windows)", variable=v_bg).pack(anchor="w")
+        ttk.Checkbutton(pr, text=f"Protect my mods in the background ({INT.autostart_label()})",
+                        variable=v_bg).pack(anchor="w")
         v_dl = tk.BooleanVar(value=bool(cfg.get("watch_downloads", True)))
-        ttk.Checkbutton(pr, text="Also check new downloads", variable=v_dl).pack(anchor="w", padx=(22, 0))
+        ttk.Checkbutton(pr, text=T("Also check new downloads"), variable=v_dl).pack(anchor="w", padx=(22, 0))
         v_aq = tk.BooleanVar(value=bool(cfg.get("watch_auto_quarantine", False)))
-        ttk.Checkbutton(pr, text="Move malware to quarantine automatically", variable=v_aq).pack(anchor="w", padx=(22, 0))
-        head(pr, "Explorer")
+        ttk.Checkbutton(pr, text=T("Move malware to quarantine automatically"), variable=v_aq).pack(anchor="w", padx=(22, 0))
+        head(pr, {"win32": "Explorer", "darwin": "Finder"}.get(sys.platform, "File manager"))
         v_ctx = tk.BooleanVar(value=INT.context_menu_installed())
-        ttk.Checkbutton(pr, text='Add "Scan with MCJarGuard" to the right-click menu', variable=v_ctx).pack(anchor="w")
-        note(pr, "For .jar, .mrpack and .zip files and folders. On Windows 11 it is under 'Show more options'.")
-        head(pr, "Launcher")
-        note(pr, "Make your launcher check an instance's mods every time you press Play. A dangerous mod stops the "
-                 "launch, and you can quarantine it with one click.")
-        ttk.Button(pr, text="Set up my launcher...", command=self.launcher_dialog).pack(anchor="w")
+        ttk.Checkbutton(pr, text=INT.menu_label(), variable=v_ctx).pack(anchor="w")
+        note(pr, INT.menu_note())
+        head(pr, T("Launcher"))
+        note(pr, T("Make your launcher check an instance's mods every time you press Play. A dangerous mod stops the "
+                 "launch, and you can quarantine it with one click."))
+        ttk.Button(pr, text=T("Set up my launcher..."), command=self.launcher_dialog).pack(anchor="w")
 
         # -- updates
         up = page("Updates")
         v_sig = tk.BooleanVar(value=bool(cfg.get("auto_update_signatures", True)))
-        ttk.Checkbutton(up, text="Download new malware signatures automatically (daily)", variable=v_sig).pack(anchor="w")
-        note(up, "New detections reach you without reinstalling. Signatures can only add detections.")
+        ttk.Checkbutton(up, text=T("Download new malware signatures automatically (daily)"), variable=v_sig).pack(anchor="w")
+        note(up, T("New detections reach you without reinstalling. Signatures can only add detections."))
         v_app = tk.BooleanVar(value=bool(cfg.get("check_app_updates", True)))
-        ttk.Checkbutton(up, text="Tell me when a new version of MCJarGuard is out", variable=v_app).pack(anchor="w")
+        ttk.Checkbutton(up, text=T("Tell me when a new version of MCJarGuard is out"), variable=v_app).pack(anchor="w")
         sv = cfg.get("signatures_version")
         note(up, f"Community signatures: version {sv}" if sv else "Community signatures: not downloaded yet")
         bt = tk.Frame(up, bg=PANEL)
         bt.pack(anchor="w")
-        ttk.Button(bt, text="Update signatures now", command=self.update_signatures).pack(side="left")
-        ttk.Button(bt, text="Check for a new version", command=lambda: self.check_updates(True)).pack(side="left", padx=8)
+        ttk.Button(bt, text=T("Update signatures now"), command=self.update_signatures).pack(side="left")
+        ttk.Button(bt, text=T("Check for a new version"), command=lambda: self.check_updates(True)).pack(side="left", padx=8)
+
+        # -- language
+        lg = page("Language")
+        names = [T(n) if c == "" else n for c, n in LANGUAGES.items()]
+        codes = list(LANGUAGES)
+        cur = cfg.get("language") or ""
+        v_lang = tk.StringVar(value=names[codes.index(cur)] if cur in codes else names[0])
+        ttk.Combobox(lg, textvariable=v_lang, values=names, state="readonly", width=28).pack(anchor="w")
+        note(lg, T("Changes apply the next time MCJarGuard starts."))
+        note(lg, "Translations cover the app window; scan explanations stay in English for now. Help translate: "
+                 "github.com/kagian2/mcjarguard/tree/main/mcjarguard/locale")
 
         if tab in tabs:
             nb.select(tabs[tab])
 
         def save():
             S.update(online_modrinth=v_mr.get(), auto_update_signatures=v_sig.get(), check_app_updates=v_app.get(),
+                     language=codes[names.index(v_lang.get())] if v_lang.get() in names else "",
                      watch_downloads=v_dl.get(), watch_auto_quarantine=v_aq.get(),
                      **{k: v.get().strip() for k, v in keys.items()})
             self.settings = S.load()
             errs = []
-            if sys.platform == "win32":
-                try:
-                    if v_ctx.get() != INT.context_menu_installed():
-                        INT.install_context_menu() if v_ctx.get() else INT.remove_context_menu()
-                except OSError as ex:
-                    errs.append(f"Right-click menu: {ex}")
-                try:
-                    INT.set_autostart(v_bg.get())
-                    running = WT.is_running()
-                    if v_bg.get() and not running:
-                        INT.start_watcher()
-                        self.log("INFO", "Background protection started")
-                    elif not v_bg.get() and running:
-                        WT.stop_running()
-                        self.log("INFO", "Background protection stopped")
-                except OSError as ex:
-                    errs.append(f"Background protection: {ex}")
+            try:
+                if v_ctx.get() != INT.context_menu_installed():
+                    INT.install_context_menu() if v_ctx.get() else INT.remove_context_menu()
+            except OSError as ex:
+                errs.append(f"Right-click menu: {ex}")
+            try:
+                INT.set_autostart(v_bg.get())
+                running = WT.is_running()
+                if v_bg.get() and not running:
+                    INT.start_watcher()
+                    self.log("INFO", "Background protection started")
+                elif not v_bg.get() and running:
+                    WT.stop_running()
+                    self.log("INFO", "Background protection stopped")
+            except OSError as ex:
+                errs.append(f"Background protection: {ex}")
             if errs:
                 messagebox.showerror("Settings", "\n".join(errs), parent=w)
             w.destroy()
         bar = tk.Frame(w, bg=BG)
         bar.pack(fill="x", padx=12, pady=12)
-        ttk.Button(bar, text="Save", style="Accent.TButton", command=save).pack(side="right")
-        ttk.Button(bar, text="Cancel", command=w.destroy).pack(side="right", padx=8)
+        ttk.Button(bar, text=T("Save"), style="Accent.TButton", command=save).pack(side="right")
+        ttk.Button(bar, text=T("Cancel"), command=w.destroy).pack(side="right", padx=8)
         w.bind("<Escape>", lambda e: w.destroy())
 
     def launcher_dialog(self):
@@ -2142,9 +2367,9 @@ class App:
         w.resizable(False, False)
         f = tk.Frame(w, bg=PANEL)
         f.pack(fill="both", padx=24, pady=20)
-        tk.Label(f, text="Check mods every time you press Play", bg=PANEL, fg=HEAD, font=F_H2).pack(anchor="w")
-        tk.Label(f, text="Paste this into your launcher's pre-launch command. If an instance contains malware, "
-                         "the launch stops and MCJarGuard asks what to do.", bg=PANEL, fg=FG, font=FONT,
+        tk.Label(f, text=T("Check mods every time you press Play"), bg=PANEL, fg=HEAD, font=F_H2).pack(anchor="w")
+        tk.Label(f, text=T("Paste this into your launcher's pre-launch command. If an instance contains malware, "
+                         "the launch stops and MCJarGuard asks what to do."), bg=PANEL, fg=FG, font=FONT,
                  wraplength=560, justify="left").pack(anchor="w", pady=(6, 10))
         cmd = INT.prelaunch_command()
         ent = tk.Text(f, height=3, wrap="char", bg=BG, fg=HEAD, font=MONO, relief="flat", padx=8, pady=6,
@@ -2156,17 +2381,17 @@ class App:
         def copy():
             self.root.clipboard_clear()
             self.root.clipboard_append(cmd)
-            cb.configure(text="Copied")
-        cb = ttk.Button(f, text="Copy command", style="Accent.TButton", command=copy)
+            cb.configure(text=T("Copied"))
+        cb = ttk.Button(f, text=T("Copy command"), style="Accent.TButton", command=copy)
         cb.pack(anchor="w", pady=(8, 12))
         for name, where in INT.LAUNCHERS:
             tk.Label(f, text=name, bg=PANEL, fg=HEAD, font=FONT_B, anchor="w").pack(fill="x", pady=(6, 0))
             tk.Label(f, text=where, bg=PANEL, fg=MUTED, font=F_SM, anchor="w", wraplength=560,
                      justify="left").pack(fill="x")
-        tk.Label(f, text="The official Minecraft Launcher and the CurseForge app have no pre-launch hook: use "
-                         "background protection instead.", bg=PANEL, fg=MUTED, font=F_SM, wraplength=560,
+        tk.Label(f, text=T("The official Minecraft Launcher and the CurseForge app have no pre-launch hook: use "
+                         "background protection instead."), bg=PANEL, fg=MUTED, font=F_SM, wraplength=560,
                  justify="left").pack(anchor="w", pady=(12, 0))
-        ttk.Button(f, text="Close", command=w.destroy).pack(anchor="e", pady=(14, 0))
+        ttk.Button(f, text=T("Close"), command=w.destroy).pack(anchor="e", pady=(14, 0))
         w.bind("<Escape>", lambda e: w.destroy())
 
     def _on_close(self):
@@ -2182,8 +2407,8 @@ def run(paths: list[str] | None = None):
         pass
     try:
         from tkinterdnd2 import TkinterDnD
-        root = TkinterDnD.Tk()
+        root = TkinterDnD.Tk(className="MCJarGuard")
     except Exception:
-        root = tk.Tk()
+        root = tk.Tk(className="MCJarGuard")   # className = WM_CLASS on Linux, matches StartupWMClass
     App(root, paths)
     root.mainloop()

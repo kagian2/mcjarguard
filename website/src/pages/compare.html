@@ -1,0 +1,49 @@
+<!--meta
+{"path": "/compare/", "out": "compare/index.html", "priority": "0.7", "changefreq": "monthly",
+ "title": "MCJarGuard vs antivirus vs VirusTotal: checking Minecraft mods",
+ "og": "How MCJarGuard compares to antivirus and VirusTotal",
+ "desc": "An honest comparison of the ways to check a Minecraft mod for malware: your antivirus, VirusTotal, decompiling it yourself, and MCJarGuard. What each is good at and where it falls short.",
+ "jsonld": "article"}
+-->
+<div class="wrap">
+  <div class="doc-hero">
+    <h1>How to check a Minecraft mod: an honest comparison</h1>
+    <p>There's no single perfect tool. Here's what your antivirus, VirusTotal, a decompiler and MCJarGuard each do well, and where each one falls short.</p>
+  </div>
+    <div class="cmp-wrap">
+    <table class="cmp">
+      <thead>
+        <tr><th scope="col"></th><th scope="col">Your antivirus</th><th scope="col">VirusTotal</th><th scope="col">Decompiling it yourself</th><th scope="col">MCJarGuard</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Knows what Minecraft malware does</th><td class="no">Generic rules</td><td class="mid">Depends on each engine</td><td class="mid">If you know what to look for</td><td class="yes">Session tokens, plugin backdoors, loaders, {{stat:families}} malware families</td></tr>
+        <tr><th scope="row">Catches brand-new malware nobody has reported</th><td class="mid">Sometimes</td><td class="mid">Often few detections at first</td><td class="yes">Yes, if you read all of it</td><td class="yes">Yes: judges behaviour, not just known hashes</td></tr>
+        <tr><th scope="row">Sees through hidden (encrypted) strings</th><td class="mid">Varies</td><td class="mid">Varies by engine</td><td class="mid">Hard by hand</td><td class="yes">Decrypts them in a sandboxed emulator</td></tr>
+        <tr><th scope="row">Explains why</th><td class="no">A detection name</td><td class="mid">Detection names</td><td class="yes">You see the code</td><td class="yes">Plain words, plus the exact lines of code</td></tr>
+        <tr><th scope="row">Tells you if it's the official file</th><td class="no">No</td><td class="no">No</td><td class="no">No</td><td class="yes">Checks Modrinth (and CurseForge with a key)</td></tr>
+        <tr><th scope="row">Checks modpacks and jars inside jars</th><td class="mid">Usually</td><td class="mid">Partly</td><td class="no">One jar at a time</td><td class="yes">Every nested jar gets its own verdict</td></tr>
+        <tr><th scope="row">Checks GitHub source and releases</th><td class="no">No</td><td class="no">No</td><td class="mid">Manually</td><td class="yes">Source, release jars and differences between them</td></tr>
+        <tr><th scope="row">Your file stays private</th><td class="yes">Yes</td><td class="no">Uploaded files can be shared with security researchers</td><td class="yes">Yes</td><td class="yes">Yes. Only hashes are looked up</td></tr>
+        <tr><th scope="row">Protects the whole computer in real time</th><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="mid">Watches your mods, plugins and Downloads folders only</td></tr>
+        <tr><th scope="row">Removes malware that already ran</th><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No. It quarantines the jar, not what it installed</td></tr>
+        <tr><th scope="row">Price</th><td>Often built in</td><td>Free for personal use</td><td>Free, takes time</td><td>Free, open source</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="doc">
+    <h2>Which should you use?</h2>
+    <p><strong>Use more than one.</strong> Keep your antivirus on: it protects the whole computer and can clean up after malware that already ran, which MCJarGuard can't. Add MCJarGuard for what antivirus is weakest at: Minecraft-specific behaviour, brand-new samples, and telling an official file from a modified re-upload.</p>
+    <p><strong>VirusTotal</strong> is a great second opinion for a file that's already flagged, but think before uploading a private file: uploads can be shared with security researchers. A low score on a brand-new Minecraft mod doesn't mean much, because new malware often starts with few or no detections. MCJarGuard can check a file's VirusTotal results by hash without uploading it.</p>
+    <p><strong>Decompiling</strong> (with a tool like a Java decompiler) gives you the full picture if you know what to look for, and it's how many Minecraft malware cases were first understood. MCJarGuard's "Show code" view gives you the same view of just the parts that matter.</p>
+
+    <h2>What MCJarGuard doesn't do</h2>
+    <ul>
+      <li>It doesn't run the mod, so code that only reveals itself at runtime (for example a payload downloaded later from a server) shows up as a loader, not as what the payload does.</li>
+      <li>It's not a full antivirus: it checks Java mods, plugins, modpacks and Skript files, not every file on your computer.</li>
+      <li>No scanner is perfect. If something feels wrong about a mod, trust that feeling, and <a href="{{REPO}}/issues/new/choose">tell us</a> if we missed it.</li>
+    </ul>
+    <div class="cta-row"><a class="btn" href="{{ROOT}}scan/">{{icon:shield}}Scan a mod now</a>
+    <a class="btn ghost" href="{{ROOT}}download/">{{icon:download}}Get the app</a></div>
+  </div>
+</div>

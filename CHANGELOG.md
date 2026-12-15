@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.5.0
+- **Show the code:** a "Show code" button (and `mcjarguard code <file>`) rebuilds flagged classes into readable,
+  Java-like code. The lines behind the verdict are highlighted and encrypted strings are decrypted inline
+  (`/* = "..." */`). The browser scanner shows the same view.
+- **Check a GitHub project** (File > Scan a GitHub project, `mcjarguard github <link>`, or on the website): the source
+  code is analysed with the same rules as compiled jars (Java, Kotlin, Groovy, Gradle and Maven build scripts), the
+  latest release jars are scanned, and a release that ships code missing from the source is flagged. New, low-star
+  or re-uploaded projects get a note.
+- **Translations:** the app window in Español, Português (Brasil), Deutsch, Français, Русский and Polski, following
+  the system language (Settings > Language).
+- **Linux and macOS:** `install.sh` sets up a private environment and adds MCJarGuard to the app menu, the GNOME
+  Files / Nemo / Dolphin right-click menu, Finder "Open With" and the Dock; background protection starts at login
+  (XDG autostart / LaunchAgent).
+- Website: hash lookup page (official Modrinth file or known malware, file hashed locally), an honest comparison with
+  antivirus and VirusTotal, and live numbers counted from the code at build time.
+- **Fewer false alarms** on build tooling: Gradle's API jar, IntelliJ's util library, Fabric Loom and Mercury were
+  flagged; libraries relocated into another package (`.../shadow/`, `.../impldep/`) are now recognised. 0 alarms on
+  634 library jars and 285 source projects.
+- `--json -` writes the report to standard output; `mcjarguard --version`.
+
 ## 1.4.0
 - **Deeper deobfuscation:** the emulator now handles Java 9+ `invokedynamic` string concatenation, Allatori-style
   stack-trace keyed string encryption, AES (ECB/CBC) strings with `MessageDigest`-derived keys, modified UTF-8

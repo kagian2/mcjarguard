@@ -56,11 +56,23 @@ LIBRARY_PREFIXES = (
     "com/jcraft/", "org/jsoup/", "org/projectlombok/", "lombok/", "org/glassfish/", "org/hibernate/",
     "io/micrometer/", "com/zaxxer/", "org/flywaydb/", "net/md_5/bungee/api/", "org/bukkit/",
     "org/spigotmc/", "io/papermc/paper/", "com/destroystokyo/", "com/velocitypowered/api/",
+    # build tooling (Gradle, IntelliJ, Fabric Loom and their remappers)
+    "com/intellij/", "net/rubygrapefruit/", "org/cadixdev/", "org/fusesource/", "net/fabricmc/loom/",
 )
+# Folders that bundling tools use when they relocate ("shade") a library into another package,
+# e.g. org/gradle/internal/impldep/org/bouncycastle/... or org/cadixdev/mercury/shadow/org/eclipse/...
+_SHADE_MARKERS = ("/shadow/", "/shaded/", "/impldep/", "/relocated/", "/repack/", "/repackaged/", "/thirdparty/",
+                  "/third_party/", "/vendor/", "/libs/")
 
 
 def is_library(class_name: str) -> bool:
-    return class_name.startswith(LIBRARY_PREFIXES)
+    if class_name.startswith(LIBRARY_PREFIXES):
+        return True
+    for m in _SHADE_MARKERS:
+        i = class_name.find(m)
+        if i > 0 and class_name[i + len(m):].startswith(LIBRARY_PREFIXES):
+            return True
+    return False
 
 
 # --------------------------------------------------------------------------
@@ -191,7 +203,7 @@ STRING_RULES = [
     ("shell_cmds", "exec", 8, ["powershell", "cmd.exe", "cmd /c", "/bin/sh", "/bin/bash", "bash -c", "sh -c"],
      "Spawns shell interpreters"),
     ("lolbins", "exec", 22, ["-encodedcommand", "powershell -enc", "powershell.exe -enc", "certutil -urlcache", "mshta", "regsvr32 /s", "bitsadmin /transfer",
-                             "invoke-webrequest", "downloadstring", "iex(", "frombase64string",
+                             "invoke-webrequest", "downloadstring(", "downloadstring (", "iex(", "frombase64string",
                              "add-mppreference", "set-mppreference", "-windowstyle hidden", "-w hidden",
                              "vssadmin delete", "wmic shadowcopy"],
      "Uses living-off-the-land binaries / Defender tampering"),

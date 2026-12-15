@@ -14,6 +14,8 @@ DEFAULTS = {
     "curseforge_key": "",           # CurseForge API key (console.curseforge.com) - enables CurseForge verification
     "malwarebazaar_key": "",        # abuse.ch Auth-Key - enables MalwareBazaar lookups
     "virustotal_key": "",           # VirusTotal API key - enables VirusTotal lookups for flagged files
+    "github_token": "",         # optional GitHub token: only raises the rate limit for "Scan a GitHub project"
+    "language": "",             # "" = follow the system; otherwise a code from i18n.LANGUAGES
     # updates
     "auto_update_signatures": True,
     "check_app_updates": True,

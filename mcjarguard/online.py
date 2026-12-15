@@ -104,13 +104,14 @@ def curseforge_fingerprint(data: bytes) -> int:
 
 
 # --------------------------------------------------------------------------- lookups
-def _modrinth(sha1s: list[str]) -> dict[str, dict]:
-    """sha1 -> {"site", "project", "title", "version", "url"} for every file published on Modrinth."""
+def _modrinth(sha1s: list[str], algorithm: str = "sha1") -> dict[str, dict]:
+    """hash -> {"site", "project", "title", "version", "url"} for every file published on Modrinth.
+    `algorithm` is sha1 (default) or sha512."""
     out: dict[str, dict] = {}
     for i in range(0, len(sha1s), 500):
         chunk = sha1s[i:i + 500]
         vers = _req("https://api.modrinth.com/v2/version_files",
-                    json.dumps({"hashes": chunk, "algorithm": "sha1"}).encode(),
+                    json.dumps({"hashes": chunk, "algorithm": algorithm}).encode(),
                     {"Content-Type": "application/json"})
         if not isinstance(vers, dict):
             continue

@@ -1,0 +1,37 @@
+<!--meta
+{"path": "/lookup/", "out": "lookup/index.html", "priority": "0.7", "changefreq": "weekly",
+ "title": "Is this Minecraft mod safe? Hash lookup (SHA-256, SHA-1, SHA-512)",
+ "og": "Is this jar safe? Minecraft mod hash lookup",
+ "desc": "Paste a file hash, or drop a jar to hash it on your computer, and see whether it is known Minecraft malware or the official file published on Modrinth.",
+ "jsonld": "app", "scripts": ["lookup.js"]}
+-->
+<div class="wrap">
+  <div class="doc-hero">
+    <h1>Is this jar safe?</h1>
+    <p>Paste a file hash, or drop the jar to hash it right here. Nothing is uploaded: only the hash is looked up.</p>
+  </div>
+  <div class="scanner" data-lookup data-root="{{ROOT}}" data-v="{{VERSION}}">
+    <form class="gh-form lk-form" autocomplete="off">
+      <label for="lk-hash">SHA-256, SHA-1 or SHA-512 hash</label>
+      <div class="gh-row">
+        <input id="lk-hash" name="h" type="text" spellcheck="false" placeholder="e.g. 4ede64ee56b5e19c69cd4936de93477281a8cefcb0a509d95705e30955c6b48e">
+        <button class="btn" type="submit">{{icon:shield}}Look up</button>
+      </div>
+    </form>
+    <label class="drop drop-sm">
+      <input type="file" accept=".jar,.zip,.mrpack,.litemod,.disabled">
+      <span class="drop-title">Or drop a file to hash it</span>
+      <span class="drop-sub">The file stays on your computer. Its hashes are computed by your browser.</span>
+    </label>
+    <ol class="results" aria-live="polite"></ol>
+  </div>
+  <div class="doc scan-notes">
+    <h2>What the lookup checks</h2>
+    <ul>
+      <li><strong>Official files.</strong> Modrinth confirms whether the file is byte-for-byte a version published there, and which project it belongs to. Modrinth looks files up by SHA-1 or SHA-512, so for a SHA-256 hash, drop the file instead.</li>
+      <li><strong>MCJarGuard's known-malware list.</strong> Hashes of confirmed samples from public reports. It currently holds {{stat:hashes}} hashes and is updated with the community signatures ({{stat:sigdate}}). Most new malware is caught by behaviour, not by hash, so a miss here doesn't mean a file is safe.</li>
+      <li><strong>Other databases.</strong> Links to the same hash on VirusTotal and MalwareBazaar, if you want a second opinion.</li>
+    </ul>
+    <p>A hash only says whether <em>this exact file</em> is known. To check what an unknown file actually does, <a href="{{ROOT}}scan/">scan it</a>.</p>
+  </div>
+</div>

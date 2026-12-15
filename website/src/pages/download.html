@@ -31,10 +31,14 @@ scoop install mcjarguard</pre></div>
     </div>
 
     <div class="panel" id="p-mac" role="tabpanel" aria-labelledby="mac" hidden>
-      <p>Install with pip, then start the app or use the command line:</p>
+      <ol>
+        <li>Download <strong>MCJarGuard.zip</strong> from <a href="{{REPO}}/releases/latest">the latest release</a> and unzip it.</li>
+        <li>In a terminal in that folder, run <code>sh install.sh</code>. It sets up a private Python environment and adds MCJarGuard to your app menu (Applications on macOS) and to your file manager: right-click &gt; Scan with MCJarGuard in GNOME Files, Nemo and Dolphin, or Open With in Finder.</li>
+        <li>Start MCJarGuard from the menu, or run <code>./mcjarguard.sh</code>.</li>
+      </ol>
+      <p>On Linux you may need Tk first, for example <code>sudo apt install python3-tk python3-venv</code>. On GNOME, the tray icon for background protection needs the AppIndicator extension. Prefer pip?</p>
       <div class="copy"><pre>python3 -m pip install "mcjarguard[all] @ git+{{REPO}}"
 mcjarguard-gui</pre></div>
-      <p>On Linux you may need Tk first, for example <code>sudo apt install python3-tk</code>.</p>
     </div>
 
     <div class="panel" id="p-src" role="tabpanel" aria-labelledby="source" hidden>
@@ -52,7 +56,9 @@ mcjarguard scan mods/ --html report.html --json report.json
 mcjarguard locations                             # list detected Minecraft folders
 mcjarguard history                               # what changed since earlier scans
 mcjarguard sigs update                           # download the latest signatures
-mcjarguard watch                                 # background protection (tray icon)</pre></div>
+mcjarguard watch                                 # background protection (tray icon)
+mcjarguard code suspicious.jar                   # show the flagged code, strings decrypted
+mcjarguard github https://github.com/owner/repo  # check a GitHub project and its release</pre></div>
     <p>The exit code is non-zero when something malicious is found, so you can block a deploy on it.</p>
 
     <h2>Turn on protection</h2>

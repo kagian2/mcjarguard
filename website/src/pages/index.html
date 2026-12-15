@@ -97,7 +97,14 @@
 → https://api.telegram.org/bot…/sendMessage</pre>
       </div>
     </div>
-    <p class="proof reveal">In our test run over <strong>681 popular open-source libraries</strong>, MCJarGuard raised <strong>zero</strong> malware alarms.</p>
+    <p class="proof reveal">In our test run over <strong>{{stat:corpus}} popular open-source libraries</strong>, MCJarGuard raised <strong>zero</strong> malware alarms.</p>
+    <ul class="stats reveal" aria-label="MCJarGuard in numbers">
+      <li><b>{{stat:behaviours}}</b><span>behaviour rules and checks</span></li>
+      <li><b>{{stat:families}}</b><span>malware families recognised</span></li>
+      <li><b>{{stat:samples}}</b><span>test samples every release must pass</span></li>
+      <li><b>0</b><span>false alarms on {{stat:corpus}} clean libraries</span></li>
+    </ul>
+    <p class="fine-print reveal">Counted from the code when this site was built. Signatures last updated {{stat:sigdate}}.</p>
   </div>
 </section>
 

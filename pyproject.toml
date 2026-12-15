@@ -43,4 +43,4 @@ packages = ["mcjarguard"]
 version = { attr = "mcjarguard.VERSION" }
 
 [tool.setuptools.package-data]
-mcjarguard = ["assets/*", "yara_rules/*.yar"]
+mcjarguard = ["assets/*", "yara_rules/*.yar", "locale/*.json"]

@@ -15,9 +15,16 @@ SEV_COLORS = {"critical": "#f85149", "high": "#f0883e", "medium": "#d29922", "lo
 
 
 def to_json(reports, path: str) -> None:
+    """Write the JSON report to `path`, or to standard output when path is "-"."""
+    doc = {"tool": "MCJarGuard", "version": VERSION, "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
+           "results": [r.to_dict() for r in reports]}
+    if path == "-":
+        import sys
+        json.dump(doc, sys.stdout, indent=2)
+        sys.stdout.write("\n")
+        return
     with open(path, "w", encoding="utf-8") as f:
-        json.dump({"tool": "MCJarGuard", "version": VERSION, "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
-                   "results": [r.to_dict() for r in reports]}, f, indent=2)
+        json.dump(doc, f, indent=2)
 
 
 def to_csv(reports, path: str) -> None:

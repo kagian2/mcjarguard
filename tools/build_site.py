@@ -98,12 +98,53 @@ def jsonld(kind, site, repo, page):
     return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
 
 
+def site_stats() -> dict:
+    """Numbers shown on the site, computed from the code at build time so they never go stale."""
+    from mcjarguard import rules as R, families as F
+    with open(os.path.join(ROOT, "tests", "test_engine.py"), encoding="utf-8") as f:
+        tests = f.read()
+    samples = len(re.findall(r'^\s+"[\w.-]+\.(?:jar|sk|mrpack)":', tests, re.M))
+    yar = 0
+    for d in (os.path.join(ROOT, "mcjarguard", "yara_rules"), os.path.join(ROOT, "signatures")):
+        for fn in os.listdir(d):
+            if fn.endswith(".yar"):
+                yar += len(re.findall(r"^\s*rule\s+\w+", open(os.path.join(d, fn), encoding="utf-8").read(), re.M))
+    feed = json.load(open(os.path.join(ROOT, "signatures", "feed.json"), encoding="utf-8"))
+    engine_src = open(os.path.join(ROOT, "mcjarguard", "engine.py"), encoding="utf-8").read()
+    combos = len(set(re.findall(r'ctx\.add\("(\w+)"', engine_src)))
+    return {
+        "behaviours": len(R.API_RULES) + len(R.STRING_RULES) + combos,
+        "named": len(F.NAMED_FAMILIES), "generic": len(F.GENERIC_FAMILIES),
+        "families": len(F.NAMED_FAMILIES) + len(F.GENERIC_FAMILIES),
+        "yara": yar, "samples": samples,
+        "hashes": len(F.KNOWN_SHA256) + len(feed.get("sha256") or {}),
+        "guides": len(json.load(open(os.path.join(SRC, "malware.json"), encoding="utf-8"))),
+        "corpus": 634,          # clean jars in the false-positive corpus (see README "Accuracy and tests")
+        "sigdate": dt.datetime.strptime(str(json.load(open(os.path.join(ROOT, "signatures", "manifest.json")))
+                                            ["version"])[:8], "%Y%m%d").strftime("%d %b %Y").lstrip("0"),
+    }
+
+
+def known_hashes():
+    """lookup/known.json: SHA-256 -> family, for the hash lookup page (bundled + community feed)."""
+    from mcjarguard import families as F
+    feed = json.load(open(os.path.join(ROOT, "signatures", "feed.json"), encoding="utf-8"))
+    known = {}
+    for h, fam in (F.KNOWN_SHA256.items() if isinstance(F.KNOWN_SHA256, dict) else []):
+        known[h.lower()] = fam
+    for h, fam in (feed.get("sha256") or {}).items():
+        known[h.lower()] = fam
+    os.makedirs(os.path.join(OUT, "lookup"), exist_ok=True)
+    with open(os.path.join(OUT, "lookup", "known.json"), "w", encoding="utf-8") as f:
+        json.dump(known, f, separators=(",", ":"), sort_keys=True)
+
+
 def bundle_engine():
     """The browser scanner (/scan/) runs the real engine on Pyodide: ship its pure-Python modules as a zip."""
     import zipfile
     os.makedirs(os.path.join(OUT, "scan"), exist_ok=True)
     pkg = os.path.join(ROOT, "mcjarguard")
-    mods = ["__init__", "engine", "classfile", "emulator", "deep", "rules", "families", "aes"]
+    mods = ["__init__", "engine", "classfile", "emulator", "deep", "rules", "families", "aes", "codeview", "source"]
     with zipfile.ZipFile(os.path.join(OUT, "scan", "engine.zip"), "w", zipfile.ZIP_DEFLATED) as z:
         for m in mods:
             z.write(os.path.join(pkg, m + ".py"), f"mcjarguard/{m}.py")
@@ -198,6 +239,8 @@ def build(site, repo, gsc=None):
         pages.append((fn, src, page))
     pages += malware_pages()
     bundle_engine()
+    stats = site_stats()
+    known_hashes()
     for fn, src, page in pages:
         depth = page["out"].count("/")
         root = base_path if page.get("absolute") else ("../" * depth or "./")
@@ -216,6 +259,7 @@ def build(site, repo, gsc=None):
                 .replace("{{PATH}}", page["path"]).replace("{{SITE}}", site).replace("{{REPO}}", repo)
                 .replace("{{ROOT}}", root).replace("{{VERSION}}", VERSION))
         html = re.sub(r"\{\{icon:(\w+)\}\}", lambda mm: icon(mm.group(1)), html)
+        html = re.sub(r"\{\{stat:(\w+)\}\}", lambda mm: str(stats[mm.group(1)]), html)
         left = re.findall(r"\{\{[^}]+\}\}", html)
         if left:
             raise SystemExit(f"{fn}: unreplaced placeholders {left}")

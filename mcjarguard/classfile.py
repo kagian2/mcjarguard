@@ -284,8 +284,14 @@ def parse_class(data: bytes) -> ClassInfo:
                     q += 4 + 2 * nargs
                     h = cp[mh] if 0 < mh < count else None
                     target = resolved[h[2]] if h and h[0] == METHODHANDLE and 0 < h[2] < count else None
-                    ci._bsm.append((target[:2] if isinstance(target, tuple) else ("?", "?"),
-                                    [resolved[a] if 0 < a < count else None for a in args]))
+                    sargs = []
+                    for a in args:
+                        e = cp[a] if 0 < a < count else None
+                        if e and e[0] == METHODHANDLE and 0 < e[2] < count:
+                            sargs.append(resolved[e[2]])          # lambda target (owner, name, desc)
+                        else:
+                            sargs.append(resolved[a] if 0 < a < count else None)
+                    ci._bsm.append((target[:2] if isinstance(target, tuple) else ("?", "?"), sargs))
             pos += 6 + alen
     except struct.error:
         pass  # truncated tail: constant pool info is still valuable

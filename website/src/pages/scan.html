@@ -17,6 +17,14 @@
       <span class="drop-title">Drop mods here</span>
       <span class="drop-sub">or click to choose files</span>
     </label>
+    <form class="gh-form" autocomplete="off">
+      <label for="gh-url">Or check a GitHub project</label>
+      <div class="gh-row">
+        <input id="gh-url" name="gh" type="text" inputmode="url" spellcheck="false" placeholder="https://github.com/owner/project">
+        <button class="btn" type="submit">{{icon:github}}Check project</button>
+      </div>
+      <p class="gh-hint">Reads the project's Java and Kotlin source and build scripts, straight from GitHub, and checks them with the same engine.</p>
+    </form>
     <p class="scan-state" role="status" aria-live="polite">The scanner loads when you drop your first file.</p>
     <ol class="results" aria-live="polite"></ol>
   </div>
@@ -26,7 +34,9 @@
       <li>Reads every class in the jar, including jars nested inside jars, and recovers encrypted strings with the same sandboxed emulator as the desktop app.</li>
       <li>Checks whether the file is byte-identical to a version published on Modrinth. Only the file's SHA-1 hash is sent for that check.</li>
       <li>Never runs the mod. It's safe to drop a file you already think is malware.</li>
+      <li>For a GitHub project, it checks the source code and build scripts, warns about brand-new or barely-used repositories, and lists the jars in the latest release so you can check those too. The desktop app also downloads the release and tells you if it contains code that isn't in the source.</li>
     </ul>
+    <p>Only have a hash? Use the <a href="{{ROOT}}lookup/">hash lookup</a>. Wondering how this compares to your antivirus or VirusTotal? <a href="{{ROOT}}compare/">See the comparison</a>.</p>
     <p>For a whole <code>mods</code> folder, background protection, launcher checks and YARA rules, <a href="{{ROOT}}download/">get the desktop app</a>. It's free too.</p>
   </div>
 </div>

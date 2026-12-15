@@ -38,6 +38,9 @@ _KNOWN_MAGIC = (b"\x1f\x8b", b"PK", b"\x28\xb5\x2f\xfd", b"\xfd7zXZ", b"\x04\x22
 MAX_ENTRY_SIZE = 128 * 1024 * 1024
 MAX_TOTAL_UNCOMPRESSED = 2 * 1024 * 1024 * 1024
 MAX_DEPTH = 5
+MAX_SOURCE_SCAN = 1_500_000
+_BUILD_FILES = {"build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "pom.xml",
+                "init.gradle", "gradle.properties"}
 MAX_TEXT_SCAN = 2 * 1024 * 1024
 SCANNABLE_EXT = {".jar", ".zip", ".litemod", ".mrpack", ".class", ".sk", ".js", ".war", ".jpi", ".disabled"}
 
@@ -254,6 +257,8 @@ class Ctx:
         self.findings: dict[str, Finding] = {}
         self.class_names: list[str] = []
         self.classes_scanned = 0
+        self.sources_scanned = 0
+        self.source_types: set = set()
         self.class_errors = 0
         self.entries = 0
         self.nested = 0
@@ -378,11 +383,67 @@ def analyse_class(ctx: Ctx, data: bytes, entry: str) -> None:
         ctx.class_errors += 1
         ctx.add("bad_class", "evasion", 4, "Malformed class file (anti-decompiler trick or corruption)", entry)
         return ""
+    return analyse_classinfo(ctx, ci, entry)
+
+
+def analyse_source(ctx: Ctx, text: str, entry: str) -> str:
+    """Java / Kotlin source file: converted to a ClassInfo so the same rules and correlations apply."""
+    from .source import parse_source
+    try:
+        cis = parse_source(text, entry, ctx.source_types)
+    except (RecursionError, ValueError, IndexError):
+        cis = []
+    if not cis:
+        return ""
+    ctx.sources_scanned += 1
+    name = analyse_classinfo(ctx, cis[0], entry)
+    for ci in cis[1:]:
+        analyse_classinfo(ctx, ci, entry)
+    for ci in cis:
+        _source_hidden_calls(ctx, ci, entry)
+    return name
+
+
+_REFLECT_NAMES = {"forName", "getMethod", "getDeclaredMethod", "getDeclaredField", "getField", "loadClass"}
+_NET_NAMES = {"openConnection", "openStream", "getOutputStream", "send", "sendAsync", "newCall", "connect"}
+
+
+def _source_hidden_calls(ctx: Ctx, ci: ClassInfo, loc: str) -> None:
+    """Source code that encrypts the names of the classes/methods it calls: open-source projects have no reason to.
+    (Obfuscators do this to *compiled* code; seeing it in source means someone hid it by hand.)"""
+    enc = []
+    for m in ci.methods:
+        for arg, _o, _n, _ai in m.decrypt_calls:
+            if len(arg) >= 4 and sum(ord(c) > 0x7E or ord(c) < 0x20 for c in arg) >= max(2, len(arg) // 5):
+                enc.append(arg)       # control / high characters: XOR-style ciphertext
+            elif (len(arg) >= 12 and re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", arg) and len(arg) % 4 == 0
+                  and re.search(r"[a-z]", arg) and re.search(r"[A-Z]", arg) and re.search(r"\d", arg)):
+                try:
+                    raw = base64.b64decode(arg + "=" * (-len(arg) % 4))
+                except (binascii.Error, ValueError):
+                    continue
+                if raw and sum(32 <= b < 127 for b in raw) < 0.8 * len(raw):   # Base64 of ciphertext, not of text
+                    enc.append(arg)
+    if len(enc) < 2:
+        return
+    names = {n for (_o, n, _d) in ci.method_refs}
+    if names & _REFLECT_NAMES:
+        ctx.add("src_hidden_calls", "obfuscation", 15,
+                "Source code looks up classes or methods by encrypted name (hand-hidden behaviour)", loc, enc[0][:80])
+        if names & _NET_NAMES or any((o, n) == ("java/net/URL", "<init>") for (o, n, _d) in ci.method_refs):
+            ctx.add("src_hidden_net", "evasion", 30,
+                    "Hides which methods it calls with encrypted names and also sends data over the network",
+                    loc, enc[0][:80])
+
+
+def analyse_classinfo(ctx: Ctx, ci: ClassInfo, entry: str) -> str:
     ctx.classes_scanned += 1
     cname = ci.name or entry
     ctx.class_names.append(cname)
     libf = _is_lib(cname)
-    loc = f"{entry}" if entry.endswith(cname + ".class") or entry.endswith(cname.split("/")[-1] + ".class") else f"{entry} ({cname})"
+    simple_ = cname.split("/")[-1]
+    loc = (f"{entry}" if entry.endswith((cname + ".class", simple_ + ".class", simple_ + ".java", simple_ + ".kt"))
+           else f"{entry} ({cname})")
 
     # --- known malware class names
     for pfx, fam in R.IOC_CLASS_PREFIXES.items():
@@ -558,7 +619,15 @@ def _analyse_embedded(ctx: Ctx, raw: bytes, where: str) -> None:
     kind = _magic_kind(raw)
     if kind not in ("class", "zip", "pe", "elf", "macho"):
         return
-    ctx.add("embedded_payload", "loader", 25 if kind != "class" else 20,
+    w = 25 if kind != "class" else 20
+    if _is_lib(where.split("#", 1)[0].split(" ", 1)[0]) < 1.0:
+        w *= 0.15           # e.g. Eclipse's compiler keeps a code-snippet class template as a byte array
+    elif kind == "class":
+        try:
+            parse_class(raw)
+        except Exception:  # noqa: BLE001 - a fragment the JVM couldn't load either
+            w = 6
+    ctx.add("embedded_payload", "loader", w,
             f"Contains an embedded {kind.upper()} payload hidden inside code", where, f"{len(raw)} bytes")
     ctx.embed_depth += 1
     try:
@@ -629,6 +698,11 @@ def _register_graph(ctx: Ctx, ci: ClassInfo, api: dict, strings, chat_methods, l
         ctx.chat_handlers.append((ci.name, m.name, ev_cls))
 
 
+# Rules whose needle is an ordinary word: a hit inside a class/type name (com/x/AccessToken) is not evidence.
+_NOT_IN_CLASS_NAMES = {"mc_access_token_str"}
+_RE_CLASS_NAME = re.compile(r"\[*L?[\w$]+(?:/[\w$]+)+;?")
+
+
 def _scan_strings(ctx: Ctx, strings: list[tuple[str, str]], loc: str, libf: float, class_ctx: bool,
                   weight_scale: float = 1.0) -> None:
     if not strings:
@@ -661,6 +735,8 @@ def _scan_strings(ctx: Ctx, strings: list[tuple[str, str]], loc: str, libf: floa
             ctx.add(rid, cat, w, desc, loc, ev)
         else:
             _, rid, cat, w, desc = info
+            if rid in _NOT_IN_CLASS_NAMES and _RE_CLASS_NAME.fullmatch(src):
+                continue
             # strong indicators keep full weight even inside "library" packages
             f = 1.0 if w >= 20 else libf
             if how:
@@ -1219,6 +1295,15 @@ def scan_archive(ctx: Ctx, data: bytes, prefix: str, depth: int) -> None:
         ctx.add("bad_zip", "evasion", 6, "Corrupt or tampered archive", prefix or ctx.r.name, str(e))
         return
     seen: set[str] = set()
+    source_tree = not any(i.filename.endswith(".class") for i in infos)   # a source checkout / sources jar
+    if source_tree:
+        from .source import scan_types
+        for i in infos:
+            if i.filename.endswith((".java", ".kt")) and i.file_size < MAX_SOURCE_SCAN:
+                try:
+                    ctx.source_types |= scan_types(zf.read(i).decode("utf-8", errors="replace"))
+                except (zipfile.BadZipFile, OSError, NotImplementedError, RuntimeError, EOFError):
+                    pass
     for info in infos:
         name = info.filename
         full = f"{prefix}{name}"
@@ -1283,6 +1368,14 @@ def scan_archive(ctx: Ctx, data: bytes, prefix: str, depth: int) -> None:
                 ctx.add("bundled_exe", "native", 20, "Bundles a Windows executable", full)
             elif not known_lib:
                 ctx.add("native_lib", "native", 5, "Bundles a native library", full)
+        elif source_tree and lname.endswith((".java", ".kt", ".groovy")) and len(blob) < MAX_SOURCE_SCAN:
+            analyse_source(ctx, blob.decode("utf-8", errors="replace"), full)
+        elif source_tree and lname.rsplit("/", 1)[-1] in _BUILD_FILES and len(blob) < MAX_TEXT_SCAN:
+            from .source import analyse_build_script
+            for rid, cat, w, d, ev in analyse_build_script(blob.decode("utf-8", errors="replace")):
+                ctx.add(rid, cat, w, d, full, ev)
+            _scan_strings(ctx, [(l.strip(), "") for l in blob.decode("utf-8", errors="replace").splitlines()[:5000]
+                                if l.strip()], full, 1.0, class_ctx=False, weight_scale=0.5)
         else:
             if OPTIONS["deep"] and len(blob) >= 2048:
                 ext = os.path.splitext(lname)[1]
@@ -1295,7 +1388,8 @@ def scan_archive(ctx: Ctx, data: bytes, prefix: str, depth: int) -> None:
                         (ext not in MEDIA_EXT and D.byte_entropy(blob[:262144]) > 7.6) or
                         (ext in OPAQUE_EXT and len(blob) >= 256 * 1024 and not blob.startswith(_KNOWN_MAGIC)
                          and D.byte_entropy(blob[:262144]) > 7.95)):
-                    ctx.payload_entries.append(full)
+                    if not R.is_library(name):
+                        ctx.payload_entries.append(full)
                     if len(blob) >= 1024 * 1024 and ext in OPAQUE_EXT:
                         ctx.add("opaque_blob", "evasion", 6,
                                 "Large resource of pure random-looking bytes with no known file format "
@@ -1309,7 +1403,7 @@ def scan_archive(ctx: Ctx, data: bytes, prefix: str, depth: int) -> None:
                     ctx.r.platforms.append("Minecraft (game jar)")
                 if len(blob) < MAX_TEXT_SCAN:
                     analyse_metadata(ctx, name, blob, depth)
-                    if lname.endswith((".bat", ".cmd", ".ps1", ".vbs", ".sh")):
+                    if lname.endswith((".bat", ".cmd", ".ps1", ".vbs", ".sh")) and not source_tree:
                         ctx.add("bundled_script", "exec", 12, "Bundles a shell / batch script", full)
                     try:
                         t = blob.decode("utf-8")
@@ -1480,6 +1574,8 @@ def finalize(ctx: Ctx) -> None:
             (("hosts_write",), "SUSPICIOUS", "Defense evasion", "modifies the hosts file"),
             (("self_copy",), "SUSPICIOUS", "Persistence", "copies itself elsewhere"),
             (("embedded_payload",), "SUSPICIOUS", None, "hides an encoded class/jar/executable inside its code"),
+            (("src_hidden_net",), "LIKELY MALICIOUS", "Hidden behaviour",
+             "hides which methods it calls behind encrypted names and sends data over the network"),
             (("bleedingpipe",), "SUSPICIOUS", "Vulnerable (RCE)",
              "deserializes network packets - remote code execution vulnerability (BleedingPipe)")):
         if any(has(i) and rules[i].weight >= 8 for i in ids):
@@ -1510,10 +1606,11 @@ def finalize(ctx: Ctx) -> None:
         threats.append("Persistence")
         reasons.append("relaunches itself as a hidden background process")
     if ctx.payload_entries:
+        own_api = [a for c, a in ctx.class_api.items() if _is_lib(c) == 1.0]   # bundled libraries don't count
         crypto_or_define = any(a & {"define_class", "unsafe_define", "cipher", "url_classloader"}
-                               for a in ctx.class_api.values()) or (
+                               for a in own_api) or (
             obf >= 15 and any(a & {"process_builder", "runtime_exec", "raw_socket", "http", "reflection"}
-                              for a in ctx.class_api.values()))
+                              for a in own_api))
         if crypto_or_define:
             ctx_f = Finding("encrypted_payload", "loader", 35,
                             "Encrypted resource decrypted and loaded at runtime (hidden payload)",
@@ -1847,6 +1944,9 @@ def scan_bytes(data: bytes, name: str, path: str = "", depth: int = 0, split: bo
         elif kind == "class":
             r.kind = "class"
             analyse_class(ctx, data, name)
+        elif lname.endswith((".java", ".kt")):
+            r.kind = "source"
+            analyse_source(ctx, data.decode("utf-8", errors="replace"), name)
         elif lname.endswith((".sk", ".js")):
             r.kind = "script"
             analyse_script(ctx, name, data.decode("utf-8", errors="replace"))

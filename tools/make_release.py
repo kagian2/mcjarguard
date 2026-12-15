@@ -17,7 +17,7 @@ from mcjarguard import VERSION  # noqa: E402
 
 DIST = os.path.join(ROOT, "dist")
 APP_FILES = ["CHANGELOG.md", "LICENSE", "README.md", "SECURITY.md", "MCJarGuard.bat", "MCJarGuard.pyw", "install.bat",
-             "cli.bat", "scan.bat", "requirements.txt"]
+             "install.sh", "cli.bat", "scan.bat", "requirements.txt"]
 
 
 def tracked() -> list[str]:
