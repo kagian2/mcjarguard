@@ -292,6 +292,7 @@ class Ctx:
         self.pending_decrypt: dict[tuple[str, str], list] = {}
         self.decryptor_info: dict[tuple[str, str], tuple[list, list]] = {}
         self.src_methods: set = set()
+        self.src_jvm_methods: set = set()
         self.sink_methods: set = set()
         self.payload_entries: list[str] = []
         self.class_api: dict[str, set] = {}
@@ -536,6 +537,15 @@ def analyse_classinfo(ctx: Ctx, ci: ClassInfo, entry: str) -> str:
                     next(t for t, _ in extra if R.RE_URL.search(t)))
         strings.extend(extra)
 
+    # hex literals hiding a URL behind a single-byte XOR (plugin infectors)
+    for s0 in ci.strings:
+        u = _xor_hex_url(s0)
+        if u:
+            ctx.add("xor_hex_url", "c2", 40 * libf, "Hides a web address as XOR-encrypted hex", loc, u)
+            strings.append((u, "decoded hex + XOR"))
+    if ci.walked and libf == 1.0:
+        _crypto_load_stub(ctx, ci, loc)
+
     ctx.total_strings += len(ci.strings)
     for s in ci.strings:
         if len(s) >= 24 and " " not in s and _entropy(s) > 4.6 and not s.startswith(("L", "(", "[")):
@@ -562,6 +572,46 @@ def analyse_classinfo(ctx: Ctx, ci: ClassInfo, entry: str) -> str:
     if ci.walked and OPTIONS["deep"] and libf == 1.0:
         _register_graph(ctx, ci, api_hits, strings, chat_methods, loc)
     return cname
+
+
+_RE_HEX = re.compile(r"^(?:[0-9A-Fa-f]{2}){10,256}$")
+
+
+def _xor_hex_url(s: str) -> str | None:
+    if not _RE_HEX.match(s):
+        return None
+    raw = bytes.fromhex(s)
+    for k in range(1, 256):
+        if (raw[0] ^ k) != 0x68:          # 'h'
+            continue
+        t = bytes(b ^ k for b in raw)
+        if t.startswith((b"http://", b"https://")) and all(32 < c < 127 for c in t):
+            return t.decode()
+    return None
+
+
+_CRYPTO_SPEC = {("javax/crypto/spec/SecretKeySpec", "<init>"), ("javax/crypto/Cipher", "getInstance")}
+_LOADS = {("java/lang/ClassLoader", "loadClass"), ("java/lang/Class", "forName"),
+          ("java/lang/invoke/MethodHandles$Lookup", "defineClass")}
+_REFLECT = {("java/lang/Class", "getMethod"), ("java/lang/Class", "getDeclaredMethod"),
+            ("java/lang/reflect/Method", "invoke"), ("java/lang/reflect/Method", "setAccessible")}
+
+
+def _crypto_load_stub(ctx: Ctx, ci: ClassInfo, loc: str) -> None:
+    """One method that decrypts data and then loads / calls code by reflection, with its own hidden
+    strings: the shape of a stub injected into an otherwise normal plugin."""
+    for m in ci.methods:
+        if not m.invokes:
+            continue
+        refs = {(o, n) for o, n, _d in m.invokes}
+        if not (refs & _CRYPTO_SPEC and refs & _LOADS and len(refs & _REFLECT) >= 2):
+            continue
+        hidden = [x for x in m.ldc_strings if _RE_HEX.match(x) and len(x) >= 16]
+        if hidden or ("java/lang/Character", "digit") in refs:
+            ctx.add("crypto_load_stub", "loader", 50,
+                    "Decrypts hidden data, then loads and runs code through reflection (injected loader stub)",
+                    f"{loc}#{m.name}", hidden[0][:80] if hidden else m.name + m.desc)
+            return
 
 
 def _deep_class(ctx: Ctx, ci: ClassInfo, loc: str, libf: float) -> list[tuple[str, str]]:
@@ -657,6 +707,9 @@ _TOKEN_APIS = {("net/minecraft/client/User", "getAccessToken"), ("net/minecraft/
                ("net/minecraft/client/User", "getSessionId"), ("net/minecraft/util/Session", "getSessionID")}
 
 
+_SERVER_PLATFORMS = {"Paper", "Bukkit/Spigot", "BungeeCord", "Velocity", "Folia", "Sponge"}
+
+
 def _method_tags(names_strings: list[str]) -> set[str]:
     tags = set()
     if not names_strings:
@@ -667,6 +720,8 @@ def _method_tags(names_strings: list[str]) -> set[str]:
         if info[0] == "rule":
             if info[1] in _SINK_RULES:
                 tags.add("sink")
+            elif info[1] == "mc_jvm_token":
+                tags.add("src_jvm")       # only a credential source inside the game client
             elif info[1] in _SRC_RULES:
                 tags.add("src")
     if "sink" not in tags and R.RE_IP_URL.search(low):
@@ -692,6 +747,8 @@ def _register_graph(ctx: Ctx, ci: ClassInfo, api: dict, strings, chat_methods, l
             tags.add("src")
         if "src" in tags:
             ctx.src_methods.add(key)
+        elif "src_jvm" in tags:
+            ctx.src_jvm_methods.add(key)
         if "sink" in tags or any(o == "java/net/Socket" and n == "<init>" for (o, n) in callees):
             ctx.sink_methods.add(key)
     for m, ev_cls in chat_methods:
@@ -1421,8 +1478,34 @@ CAT_CAPS = {"network": 8, "obfuscation": 25, "recon": 15, "exec": 28, "native": 
             "backdoor": 80, "infector": 70, "miner": 60, "ioc": 100}
 
 
+_RE_GH_RAW = re.compile(r"raw\.githubusercontent\.com/([\w.-]+)/([\w.-]+)", re.I)
+
+
+def _context_downweights(ctx: Ctx) -> None:
+    """Behaviours that are normal in context: a server plugin reading the server's own launch command, or
+    a plugin fetching update/translation files from its own GitHub repository."""
+    f = ctx.findings
+    server_only = bool(ctx.r.platforms) and all(p in _SERVER_PLATFORMS for p in ctx.r.platforms)
+    if server_only and "mc_jvm_token" in f:
+        f["mc_jvm_token"].weight = min(f["mc_jvm_token"].weight, 3)
+        f["mc_jvm_token"].description += " (server plugin: no session token there)"
+    pf = f.get("paste_fetch")
+    if pf and pf.evidence:
+        names = " ".join(ctx.class_names[:5000]).lower()
+        own = True
+        for ev in pf.evidence:
+            m = _RE_GH_RAW.search(ev)
+            if not m or not any(len(t) >= 4 and t.lower() in names for t in m.groups()):
+                own = False
+                break
+        if own:
+            pf.weight = min(pf.weight, 2)
+            pf.description = "Downloads files from its own GitHub repository (updates / translations)"
+
+
 def finalize(ctx: Ctx) -> None:
     r = ctx.r
+    _context_downweights(ctx)
     # ---------- file-level obfuscation heuristics ----------
     n = max(ctx.classes_scanned, 1)
     if ctx.classes_scanned >= 5:
@@ -1527,6 +1610,10 @@ def finalize(ctx: Ctx) -> None:
         raise_to("MALICIOUS")
         threats.append("Loader / dropper")
         reasons.append("downloads and executes remote code")
+    elif has("crypto_load_stub") and (has("xor_hex_url") or has("http", "paste_fetch", "raw_http")):
+        raise_to("MALICIOUS")
+        threats.append("Loader / dropper")
+        reasons.append("hidden stub downloads, decrypts and runs code")
     elif has("download_define", "remote_classload", "download_exec_jar"):
         lvl = "LIKELY MALICIOUS" if (obf >= 10 or has("ip_url", "array_string", "encoded_url", "paste_fetch")) else "SUSPICIOUS"
         raise_to(lvl)
@@ -1746,7 +1833,9 @@ def _jar_level(ctx: Ctx) -> None:
         handler_names = {n for (_o, n) in g.get((cn, mn), (set(), []))[0]}
         compares = bool(names & {"equals", "equalsIgnoreCase", "startsWith", "contains", "matches", "hashCode"})
         uuid_cmp = any(R.RE_UUID.search(x) for x in strs)
-        hidden = any(x.startswith(("#", "!", ".", "$", "@", "*", "-")) and 1 < len(x) <= 24 for x in strs)
+        own = [x for k2 in nodes if k2[0] == cn for x in g[k2][1]]
+        hidden = any(x.startswith(("#", "!", ".", "$", "@", "*", "-")) and 1 < len(x) <= 24 for x in own)
+        own_uuid = any(R.RE_UUID.search(x) for x in own)
         kind = R.CHAT_EVENTS[ev_cls]
         strong = [k for k in cross if k != "dispatch"]
         where = f"{cn}#{mn}"
@@ -1755,11 +1844,15 @@ def _jar_level(ctx: Ctx) -> None:
             ctx.add("bd_xclass_priv", "backdoor", 70,
                     f"Backdoor: {kind} handler reaches {', '.join(strong)} in another class behind a hidden trigger",
                     where, path)
-        elif "dispatch" in cross and "setCancelled" in (names | handler_names) and (hidden or uuid_cmp) and compares:
+        elif "dispatch" in cross and "setCancelled" in (names | handler_names) and (hidden or own_uuid) and compares:
             ctx.add("bd_xclass_dispatch", "backdoor", 55,
                     f"Backdoor: hidden {kind} command runs console commands via another class", where, path)
 
     # 3. data flow: credential source <-> exfiltration sink across classes
+    # A server's launch command holds no session token: on plugin-only jars, ignore it as a source.
+    server_only = bool(ctx.r.platforms) and all(p in _SERVER_PLATFORMS for p in ctx.r.platforms)
+    if not server_only:
+        ctx.src_methods |= ctx.src_jvm_methods
     if ctx.src_methods and ctx.sink_methods:
         adj: dict = {}
         for key, (callees, _ss) in g.items():
@@ -2030,17 +2123,34 @@ def is_scannable(path: str) -> bool:
     return os.path.splitext(lp)[1] in SCANNABLE_EXT
 
 
-def collect_targets(paths, recursive: bool = True) -> list[str]:
+EXCLUDED: list[str] = []   # files the last collect_targets() skipped because of the user's exclusions
+
+
+def collect_targets(paths, recursive: bool = True, exclusions: bool = True) -> list[str]:
+    """Scannable files under `paths`. Files inside folders honour the exclusions; files named directly don't."""
+    from . import exclusions as X
+    cfg = X.S.load() if exclusions else {}
     out = []
+    EXCLUDED.clear()
     for p in paths:
         if os.path.isdir(p):
+            if exclusions and X.is_excluded(p, cfg):
+                EXCLUDED.append(os.path.abspath(p))
+                continue
             for root, dirs, files in os.walk(p):
+                if exclusions and (cfg.get("exclude_paths") or cfg.get("exclude_patterns")):
+                    kept = [d for d in dirs if not X.is_excluded(os.path.join(root, d), cfg)]
+                    EXCLUDED.extend(os.path.join(root, d) for d in dirs if d not in kept)
+                    dirs[:] = kept
                 dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "__pycache__", "cache", "libraries",
                                                        "assets", "logs", "crash-reports", "screenshots")]
                 for fn in files:
                     fp = os.path.join(root, fn)
                     if is_scannable(fp):
-                        out.append(fp)
+                        if exclusions and X.is_excluded(fp, cfg):
+                            EXCLUDED.append(fp)
+                        else:
+                            out.append(fp)
                 if not recursive:
                     break
         elif os.path.isfile(p):

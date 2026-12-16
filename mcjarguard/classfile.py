@@ -345,6 +345,7 @@ def _walk_method(m: MethodInfo, cp: list) -> None:
     oplen = _OPLEN
     invokes = m.invokes
     ints = m.int_consts
+    prev_op = -1
     while pc < n:
         op = code[pc]
         ln = oplen[op]
@@ -381,6 +382,8 @@ def _walk_method(m: MethodInfo, cp: list) -> None:
             idx = _U2.unpack_from(code, pc + 1)[0]
             ref = cp[idx] if idx < len(cp) else None
             if isinstance(ref, tuple):
+                if ref[1] == "setOp" and prev_op == 0x03:
+                    ref = (ref[0], "setOp(false)", ref[2])   # de-op (e.g. "deop everyone on join") isn't granting OP
                 invokes.append(ref)
                 owner, name, desc = ref
                 if owner == "java/lang/String" and name == "<init>" and buf:
@@ -411,6 +414,7 @@ def _walk_method(m: MethodInfo, cp: list) -> None:
             ln = (p - pc) + 8 + max(0, npairs) * 8
         elif op == 0xC4:                             # wide
             ln = 6 if pc + 1 < n and code[pc + 1] == 0x84 else 4
+        prev_op = op
         pc += ln if ln > 0 else 1
     if buf and not _emit_blob(buf, m):
         _emit_array(buf, m.built_strings)

@@ -15,6 +15,16 @@ from __future__ import annotations
 # ---------------------------------------------------------------------------
 NAMED_FAMILIES = [
     {
+        "name": "S0lar plugin infector",
+        "type": "Loader / Infector",
+        "info": "Injected into popular Paper/Spigot plugins (2026). A method added to the main class decodes a "
+                "hidden URL, downloads an AES-encrypted plugin (disguised as Mojang 'DataFixerUpper') and loads "
+                "it in memory; the payload copies itself to the temp folder and infects other plugin jars.",
+        "strings": ["s0lar.net", "564a4a4e4d0411114d0e525f4c10505b4a114c514b4a5b4d110e115a104e564e",
+                    "com/mojang/datafixers/util/impl/fixercompactor"],
+        "classes": ["com/mojang/datafixers/util/impl/"],
+    },
+    {
         "name": "Fractureiser",
         "type": "Loader / Stealer / Infector",
         "info": "2023 supply-chain attack on CurseForge/Bukkit. Stage-0 in infected mods downloads "
@@ -131,7 +141,7 @@ GENERIC_FAMILIES = [
      "any": ["server_info_exfil"]},
     {"name": "Generic.Loader.RemoteClass", "threat": "Loader",
      "info": "Downloads Java code at runtime and runs it from memory (the real payload is never in the jar).",
-     "any": ["fracture_loader", "remote_classload", "download_define", "encrypted_payload"]},
+     "any": ["fracture_loader", "remote_classload", "download_define", "encrypted_payload", "crypto_load_stub"]},
     {"name": "Generic.Dropper", "threat": "Dropper",
      "info": "Downloads and runs an executable / second Java process.",
      "any": ["download_exec", "download_exec_jar", "discord_cdn_drop"]},

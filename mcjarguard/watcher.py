@@ -87,8 +87,12 @@ def watch_roots(cfg: dict) -> list[tuple[str, str, bool]]:
     return out
 
 
-def _list(root: str, recursive: bool) -> dict[str, tuple[int, float]]:
+def _list(root: str, recursive: bool, cfg: dict | None = None) -> dict[str, tuple[int, float]]:
+    from . import exclusions as X
+    cfg = cfg or {}
     out = {}
+    if X.is_excluded(root, cfg):
+        return out
     if recursive:
         it = (os.path.join(r, f) for r, _d, fs in os.walk(root) for f in fs)
     else:
@@ -97,7 +101,7 @@ def _list(root: str, recursive: bool) -> dict[str, tuple[int, float]]:
         except OSError:
             return out
     for p in it:
-        if E.is_scannable(p) and not p.lower().endswith(PARTIAL):
+        if E.is_scannable(p) and not p.lower().endswith(PARTIAL) and not X.is_excluded(p, cfg):
             try:
                 st = os.stat(p)
                 out[p] = (st.st_size, st.st_mtime)
@@ -129,7 +133,7 @@ class Watcher:
     def snapshot(self) -> dict[str, tuple[int, float]]:
         cur = {}
         for _label, p, rec in self.roots:
-            cur.update(_list(p, rec))
+            cur.update(_list(p, rec, self.cfg))
         return cur
 
     def scan_paths(self, paths: list[str], origin: str = "watcher", announce_clean: bool = False, full: bool = False):

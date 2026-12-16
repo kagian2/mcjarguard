@@ -62,7 +62,7 @@ LIBRARY_PREFIXES = (
 # Folders that bundling tools use when they relocate ("shade") a library into another package,
 # e.g. org/gradle/internal/impldep/org/bouncycastle/... or org/cadixdev/mercury/shadow/org/eclipse/...
 _SHADE_MARKERS = ("/shadow/", "/shaded/", "/impldep/", "/relocated/", "/repack/", "/repackaged/", "/thirdparty/",
-                  "/third_party/", "/vendor/", "/libs/")
+                  "/third_party/", "/vendor/", "/libs/", "/external/", "/dependencies/")
 
 
 def is_library(class_name: str) -> bool:
@@ -72,6 +72,11 @@ def is_library(class_name: str) -> bool:
         i = class_name.find(m)
         if i > 0 and class_name[i + len(m):].startswith(LIBRARY_PREFIXES):
             return True
+    # "<plugin package>/dependencies/<lib>/<pkg>/..." is how shading plugins (e.g. DiscordSRV) relocate
+    # libraries after stripping their org/com prefix.
+    i = class_name.find("/dependencies/")
+    if i > 0 and class_name[i + 14:].count("/") >= 2:
+        return True
     return False
 
 
@@ -228,8 +233,8 @@ STRING_RULES = [
                             "moneroocean", "hashvault.pro", "--donate-level", "cryptonight", "randomx miner"],
      "Cryptocurrency mining"),
     # ---- Destructive / ransomware ----
-    ("ransom", "destructive", 30, ["your files have been encrypted", "files are encrypted", "bitcoin address",
-                                   "pay the ransom", "files will be deleted", "send bitcoin"],
+    ("ransom", "destructive", 30, ["your files have been encrypted", "your files are encrypted", "bitcoin address",
+                                   "pay the ransom", "all your files will be deleted", "send bitcoin"],
      "Ransomware text"),
     # ---- Surveillance ----
     ("webcam", "surveillance", 15, ["webcam-capture", "com/github/sarxos/webcam"], "Webcam capture"),

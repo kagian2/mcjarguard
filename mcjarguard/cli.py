@@ -53,6 +53,10 @@ def main(argv=None) -> int:
     sub.add_parser("watch", help="background protection: scan new mods as they arrive (tray icon)")
     pl = sub.add_parser("prelaunch", help="launcher pre-launch hook: exit 1 when an instance contains malware")
     pl.add_argument("folder", nargs="?")
+    ex = sub.add_parser("exclude", help="folders, files and patterns that scans and protection skip; trusted files")
+    ex.add_argument("action", choices=["list", "add", "add-pattern", "trust", "remove"])
+    ex.add_argument("item", nargs="?", help="folder/file (add), pattern like *-dev.jar (add-pattern), "
+                                            "file to trust (trust), or the item to remove")
     gh = sub.add_parser("github", help="check a GitHub project: its source code and its latest release jars")
     gh.add_argument("project", help="https://github.com/owner/project or owner/project")
     gh.add_argument("--no-releases", action="store_true", help="only check the source code")
@@ -75,6 +79,8 @@ def main(argv=None) -> int:
     if a.cmd == "prelaunch":
         from .prelaunch import run as pre
         return pre([a.folder] if a.folder else [])
+    if a.cmd == "exclude":
+        return _exclude(a)
     if a.cmd == "github":
         from . import github, settings
         init_engine()
@@ -167,6 +173,9 @@ def main(argv=None) -> int:
     if a.auto:
         paths += [p for _, p in detect_locations()]
     targets = collect_targets(paths)
+    from .engine import EXCLUDED
+    if EXCLUDED:
+        print(f"Skipping {len(EXCLUDED)} excluded item(s) (see: mcjarguard exclude list)", file=sys.stderr)
     if not targets:
         print("Nothing to scan.")
         return 0
@@ -221,6 +230,43 @@ def main(argv=None) -> int:
         rep.to_csv(reports, a.csv)
     worst = max((VERDICT_RANK[r.verdict] for r in reports), default=0)
     return 2 if worst >= VERDICT_RANK["LIKELY MALICIOUS"] else 1 if worst >= VERDICT_RANK["SUSPICIOUS"] else 0
+
+
+def _exclude(a) -> int:
+    from . import exclusions as X
+    try:
+        if a.action == "list":
+            items = X.summary()
+            if not items:
+                print("Nothing is excluded.")
+            for kind, item, note in items:
+                print(f"{kind:13} {item}" + (f"   ({note})" if note else ""))
+            return 0
+        if not a.item:
+            print("error: give the folder, file, pattern or hash", file=sys.stderr)
+            return 3
+        if a.action == "add":
+            X.add_path(a.item)
+            print(f"Excluded {os.path.abspath(a.item)}. Scans of its folder and background protection skip it.")
+        elif a.action == "add-pattern":
+            X.add_pattern(a.item)
+            print(f"Excluded files named like {a.item}.")
+        elif a.action == "trust":
+            init_engine()
+            r = scan_file(a.item)
+            X.trust(r.sha256, r.name)
+            print(f"Trusted {r.name} (SHA-256 {r.sha256}). It is reported as Clean while its contents stay the same."
+                  + (f" Note: MCJarGuard rated it {r.verdict}." if r.verdict != "CLEAN" else ""))
+        else:
+            if X.remove(a.item):
+                print(f"Removed {a.item}.")
+            else:
+                print(f"{a.item} isn't excluded.", file=sys.stderr)
+                return 1
+    except ValueError as ex:
+        print(f"error: {ex}", file=sys.stderr)
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

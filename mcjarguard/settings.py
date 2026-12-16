@@ -23,6 +23,9 @@ DEFAULTS = {
     # background protection
     "watch_auto_quarantine": False,
     "watch_downloads": True,
+    "watch_folders": [],            # extra folders background protection watches
+    "exclude_paths": [],            # folders / files that scans and protection skip
+    "exclude_patterns": [],         # file-name patterns (e.g. *-dev.jar) that scans and protection skip
 }
 
 

@@ -58,7 +58,8 @@ mcjarguard history                               # what changed since earlier sc
 mcjarguard sigs update                           # download the latest signatures
 mcjarguard watch                                 # background protection (tray icon)
 mcjarguard code suspicious.jar                   # show the flagged code, strings decrypted
-mcjarguard github https://github.com/owner/repo  # check a GitHub project and its release</pre></div>
+mcjarguard github https://github.com/owner/repo  # check a GitHub project and its release
+mcjarguard exclude add ~/dev/mymod/build         # skip a folder in scans and protection</pre></div>
     <p>The exit code is non-zero when something malicious is found, so you can block a deploy on it.</p>
 
     <h2>Turn on protection</h2>

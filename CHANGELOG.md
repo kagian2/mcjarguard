@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+- **Exclusions:** skip folders, files or name patterns (like `*-dev.jar`) in scans and background protection, and
+  manage trusted files, in Tools > Exclusions, from a result's More menu, or with `mcjarguard exclude`. Whole drives,
+  your home folder and patterns that match every mod are refused, and excluding a file with malware shows a warning.
+  A file you scan by name is always checked.
+- Background protection can watch extra folders (Settings > Protection).
+- **Main screen buttons:** real-time protection, quarantine, scan history, exclusions, signatures and settings are
+  now buttons on the home screen, each showing its current state (protection on/off, files in quarantine, ...).
+  The scan options (deep analysis, YARA, cache) are switches right under the scan button. Protection can be turned
+  on or off with one click.
+- **New detection: S0lar plugin infector.** A loader injected into popular Paper/Spigot plugins (LuckPerms,
+  PlaceholderAPI, DiscordSRV, Vault, ...) that downloads an encrypted fake "DataFixerUpper" plugin. Caught by name
+  and by two new generic rules: web addresses hidden as XOR-encrypted hex, and a single method that decrypts data
+  and then loads code through reflection (an injected loader stub).
+- Fewer false alarms on server plugins: WorldGuard (de-op on join is not granting OP), Skript (config comments about
+  deleting backups are not ransomware text), CMI (aliases), DiscordSRV (debug report; relocated `dependencies/`
+  libraries), Multiverse (`external/` libraries), and plugins that download translations from their own GitHub repo.
+
 ## 1.5.0
 - **Show the code:** a "Show code" button (and `mcjarguard code <file>`) rebuilds flagged classes into readable,
   Java-like code. The lines behind the verdict are highlighted and encrypted strings are decrypted inline

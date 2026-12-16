@@ -87,7 +87,7 @@ class App:
         self.root = root
         root.title(f"MCJarGuard {VERSION} - Minecraft mod & plugin malware scanner")
         root.geometry("1200x820")
-        root.minsize(900, 600)
+        root.minsize(900, 680)
         self.settings = S.load()
         set_language(self.settings.get("language") or "")
         self.theme_var = tk.StringVar(value=self.settings.get("theme") or TH.DEFAULT)
@@ -326,6 +326,7 @@ class App:
         t.add_command(label=T("Scan history..."), command=self.history_window, accelerator="Ctrl+H")
         t.add_separator()
         t.add_command(label=T("Protection..."), command=lambda: self.settings_dialog("Protection"))
+        t.add_command(label=T("Exclusions..."), command=lambda: self.settings_dialog("Exclusions"))
         t.add_command(label=T("Settings..."), command=self.settings_dialog)
         t.add_separator()
         t.add_checkbutton(label=T("Deep analysis"), variable=self.deep)
@@ -389,6 +390,8 @@ class App:
         self.main = tk.Frame(self.root, bg=BG)
         self.main.pack(fill="both", expand=True)
         self._build_home()
+        self.root.bind("<FocusIn>", lambda e: self.view == "home" and e.widget is self.root and self.refresh_tiles(),
+                       add="+")
         self._build_scanning()
         self._build_results()
 
@@ -416,11 +419,11 @@ class App:
     def _build_home(self):
         h = self.home = tk.Frame(self.main, bg=BG)
         col = tk.Frame(h, bg=BG)
-        col.place(relx=0.5, rely=0.44, anchor="center")
+        col.place(relx=0.5, rely=0.47, anchor="center")
         tk.Label(col, text=T("Check your mods and plugins"), bg=BG, fg=HEAD, font=F_H1).pack()
         tk.Label(col, text=T("MCJarGuard looks inside .jar files for stealers, RATs and backdoors without running them."),
                  bg=BG, fg=MUTED, font=FONT).pack(pady=(6, 26))
-        self.drop = tk.Canvas(col, width=600, height=176, bg=BG, highlightthickness=0, cursor="hand2")
+        self.drop = tk.Canvas(col, width=600, height=140, bg=BG, highlightthickness=0, cursor="hand2")
         self.drop.pack()
         self._draw_drop(False)
         for ev, hot in (("<Enter>", True), ("<Leave>", False)):
@@ -439,11 +442,108 @@ class App:
         self._link(alt, "choose a folder", self.pick_folder, font=F_SM).pack(side="left")
         tk.Label(alt, text="  or  ", bg=BG, fg=MUTED, font=F_SM).pack(side="left")
         self._link(alt, "check a GitHub project", self.github_dialog, font=F_SM).pack(side="left")
+        # scan options, right under the scan actions
+        opts = tk.Frame(col, bg=BG)
+        opts.pack(pady=(14, 0))
+        for lbl, var, cmd in ((T("Deep analysis"), self.deep, None),
+                              (T("YARA rules"), self.yara, self.reload_signatures),
+                              (T("Reuse earlier results (cache)"), self.use_cache, None)):
+            ttk.Checkbutton(opts, text=lbl, variable=var, command=cmd).pack(side="left", padx=9)
+        # tools as buttons, each showing its current state
+        tk.Frame(col, bg=BORDER, height=1, width=600).pack(pady=(22, 14))
+        grid = tk.Frame(col, bg=BG)
+        grid.pack()
+        self.tiles = {}
+        specs = (("protect", T("Real-time protection"), self.toggle_protection),
+                 ("quar", T("Quarantine"), self.quarantine_manager),
+                 ("hist", T("Scan history"), self.history_window),
+                 ("excl", T("Exclusions"), lambda: self.settings_dialog("Exclusions")),
+                 ("sigs", T("Signatures"), self.update_signatures),
+                 ("settings", T("Settings"), self.settings_dialog))
+        for i, (key, title, cmd) in enumerate(specs):
+            self.tiles[key] = self._tile(grid, title, cmd)
+            self.tiles[key][0].grid(row=i // 3, column=i % 3, padx=5, pady=5, sticky="nsew")
+        self.refresh_tiles()
+
+    def _tile(self, parent, title: str, cmd):
+        fr = tk.Frame(parent, bg=PANEL, highlightthickness=1, highlightbackground=BORDER, cursor="hand2",
+                      width=190, height=58)
+        fr.pack_propagate(False)
+        head = tk.Frame(fr, bg=PANEL)
+        head.pack(fill="x", padx=12, pady=(9, 0))
+        dot = tk.Label(head, bg=PANEL, image=self.dot_none)
+        dot.pack(side="left", padx=(0, 6))
+        tk.Label(head, text=title, bg=PANEL, fg=HEAD, font=FONT_B, anchor="w").pack(side="left")
+        sub = tk.Label(fr, text="", bg=PANEL, fg=MUTED, font=F_SM, anchor="w")
+        sub.pack(fill="x", padx=12)
+
+        def hover(on):
+            fr.configure(highlightbackground=ACCENT if on else BORDER)
+        for wdg in (fr, head, dot, sub, *head.winfo_children()):
+            wdg.bind("<Button-1>", lambda e: cmd())
+            wdg.bind("<Enter>", lambda e: hover(True))
+            wdg.bind("<Leave>", lambda e: hover(False))
+        return fr, dot, sub
+
+    def refresh_tiles(self):
+        """Fill each home-screen tile with its current state (cheap: no scanning, no network)."""
+        if not getattr(self, "tiles", None):
+            return
+        from . import watcher as WT
+        from . import exclusions as X
+
+        def put(key, text, verdict=None):
+            _fr, dot, sub = self.tiles[key]
+            sub.configure(text=text)
+            dot.configure(image=self.dots.get(verdict, self.dot_none) if verdict else self.dot_none)
+        try:
+            on = WT.is_running()
+        except Exception:  # noqa: BLE001
+            on = False
+        put("protect", T("On - watching your folders") if on else T("Off - click to turn on"),
+            "CLEAN" if on else "SUSPICIOUS")
+        try:
+            n = len(Q.load_index())
+        except Exception:  # noqa: BLE001
+            n = 0
+        put("quar", T("Empty") if not n else T("{n} file(s) isolated").format(n=n))
+        try:
+            n = len(HIST.list_ids())
+            put("hist", T("{n} scan(s) saved").format(n=n) if n else T("No scans yet"))
+        except Exception:  # noqa: BLE001
+            put("hist", "")
+        try:
+            n = len(X.summary(self.settings))
+        except Exception:  # noqa: BLE001
+            n = 0
+        put("excl", T("Nothing excluded") if not n else T("{n} item(s)").format(n=n))
+        put("sigs", T("Click to update now"))
+        put("settings", T("Online checks, language, more"))
+
+    def toggle_protection(self):
+        from . import watcher as WT
+        from . import integrate as INT
+        try:
+            if WT.is_running():
+                if not messagebox.askyesno(T("Real-time protection"),
+                                           T("Turn off real-time protection? New mods and plugins won't be checked "
+                                             "until you turn it back on."), parent=self.root):
+                    return
+                WT.stop_running()
+                INT.set_autostart(False)
+                self.log("INFO", "Background protection stopped")
+            else:
+                INT.set_autostart(True)
+                INT.start_watcher()
+                self.log("INFO", "Background protection started")
+        except OSError as ex:
+            messagebox.showerror(T("Real-time protection"), str(ex), parent=self.root)
+        self.root.after(1500, self.refresh_tiles)
 
     def _draw_drop(self, hot: bool):
         c = self.drop
         c.delete("all")
-        w, h, r = 600, 176, 14
+        w, h, r = 600, 140, 14
         col = ACCENT if hot else BORDER
         fill = PANEL if hot else BG
         pts = []
@@ -627,11 +727,13 @@ class App:
                          ("Look up on VirusTotal", self.virustotal), ("Check on Modrinth", self.modrinth),
                          ("Report wrong result...", self.report_problem),
                          (None, None), ("Scan again", self.rescan_selected), ("Trust this file", self.trust_selected),
+                         ("Exclude this file from scans", lambda: self.exclude_selected(False)),
+                         ("Exclude its folder from scans", lambda: self.exclude_selected(True)),
                          ("Quarantine", self.quarantine_selected), ("Remove from list", self.remove_selected)):
             if lbl is None:
                 m.add_separator()
             else:
-                m.add_command(label=lbl, command=cmd)
+                m.add_command(label=T(lbl), command=cmd)
 
     def show_view(self, name: str):
         self.view = name
@@ -640,6 +742,7 @@ class App:
         {"home": self.home, "scan": self.scanv, "results": self.resv}[name].pack(fill="both", expand=True)
         if name == "home":
             self.status_var.set(T("Ready"))
+            self.refresh_tiles()
 
     def _text(self, parent, mono=False, bg=None):
         fr = tk.Frame(parent, bg=bg or PANEL)
@@ -1329,22 +1432,35 @@ class App:
         if not messagebox.askyesno("Trust files", f"Add {len(sel)} file hash(es) to the allowlist? "
                                    "They will always be reported as CLEAN."):
             return
-        path = os.path.join(E.data_dir(), "signatures.json")
-        try:
-            with open(path, encoding="utf-8") as f:
-                d = json.load(f)
-        except (OSError, ValueError):
-            d = {"strings": {}, "sha256": {}, "allow_sha256": []}
-        d.setdefault("allow_sha256", [])
+        from . import exclusions as X
         for r in sel:
-            if r.sha256 not in d["allow_sha256"]:
-                d["allow_sha256"].append(r.sha256)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(d, f, indent=2)
-        for r in sel:
+            X.trust(r.sha256, r.name)
             self.log("INFO", f"Trusted (allowlisted) {r.name} sha256={r.sha256}")
         self.reload_signatures()
         self.rescan_selected()
+
+    def exclude_selected(self, folder: bool):
+        from . import exclusions as X
+        sel = [r for r in self.selected() if r.path and os.path.exists(r.path.split("!/")[0])]
+        if not sel:
+            return
+        items = sorted({os.path.dirname(r.path) if folder else r.path for r in sel})
+        bad = [r for r in sel if E.VERDICT_RANK[r.verdict] >= E.VERDICT_RANK["LIKELY MALICIOUS"]]
+        warn = ("\n\nWarning: MCJarGuard found malware in " + ", ".join(r.name for r in bad[:3]) +
+                ". Excluding it doesn't make it safe.") if bad else ""
+        if not messagebox.askyesno(T("Exclusions"), T("Scans and background protection will skip:") + "\n\n" +
+                                   "\n".join(items[:8]) + warn, icon="warning" if bad else "question"):
+            return
+        errs = []
+        for it in items:
+            try:
+                X.add_path(it)
+                self.log("INFO", f"Excluded from scans: {it}")
+            except ValueError as ex:
+                errs.append(f"{it}: {ex}")
+        if errs:
+            messagebox.showerror(T("Exclusions"), "\n".join(errs))
+        self.status_var.set(T("Excluded. Manage exclusions in Tools > Settings > Exclusions."))
 
     def rescan_selected(self):
         sel = [r.path for r in self.selected() if os.path.exists(r.path)]
@@ -2231,7 +2347,7 @@ class App:
         cfg = S.load()
         w = tk.Toplevel(self.root, bg=BG)
         w.title("MCJarGuard settings")
-        w.geometry("640x560")
+        w.geometry("700x640")
         w.transient(self.root)
         nb = ttk.Notebook(w)
         nb.pack(fill="both", expand=True, padx=12, pady=(12, 0))
@@ -2290,6 +2406,30 @@ class App:
         ttk.Checkbutton(pr, text=T("Also check new downloads"), variable=v_dl).pack(anchor="w", padx=(22, 0))
         v_aq = tk.BooleanVar(value=bool(cfg.get("watch_auto_quarantine", False)))
         ttk.Checkbutton(pr, text=T("Move malware to quarantine automatically"), variable=v_aq).pack(anchor="w", padx=(22, 0))
+        watched = list(cfg.get("watch_folders") or [])
+        wf = tk.Frame(pr, bg=PANEL)
+        wf.pack(fill="x", padx=(22, 0), pady=(4, 0))
+        tk.Label(wf, text=T("Also watch these folders:"), bg=PANEL, fg=FG, font=F_SM, anchor="w").pack(fill="x")
+        wl = tk.Listbox(wf, height=3, bg=BG, fg=FG, selectbackground=SELECT, relief="flat", highlightthickness=0,
+                        font=F_SM, activestyle="none")
+        wl.pack(side="left", fill="x", expand=True)
+        for p in watched:
+            wl.insert("end", p)
+
+        def add_watch():
+            d = filedialog.askdirectory(parent=w, title=T("Also watch these folders:"))
+            if d and d not in watched:
+                watched.append(os.path.normpath(d))
+                wl.insert("end", os.path.normpath(d))
+
+        def del_watch():
+            for i in reversed(wl.curselection()):
+                watched.pop(i)
+                wl.delete(i)
+        wb = tk.Frame(wf, bg=PANEL)
+        wb.pack(side="left", padx=8, anchor="n")
+        ttk.Button(wb, text=T("Add..."), command=add_watch).pack(fill="x")
+        ttk.Button(wb, text=T("Remove"), command=del_watch).pack(fill="x", pady=(4, 0))
         head(pr, {"win32": "Explorer", "darwin": "Finder"}.get(sys.platform, "File manager"))
         v_ctx = tk.BooleanVar(value=INT.context_menu_installed())
         ttk.Checkbutton(pr, text=INT.menu_label(), variable=v_ctx).pack(anchor="w")
@@ -2313,6 +2453,64 @@ class App:
         ttk.Button(bt, text=T("Update signatures now"), command=self.update_signatures).pack(side="left")
         ttk.Button(bt, text=T("Check for a new version"), command=lambda: self.check_updates(True)).pack(side="left", padx=8)
 
+        # -- exclusions
+        from . import exclusions as X
+        ex = page("Exclusions")
+        note(ex, T("Scans of a folder and background protection skip excluded folders, files and name patterns. "
+                   "Trusted files are always reported as Clean, as long as their contents don't change. "
+                   "Changes here apply right away."))
+        cols = ("item", "note")
+        xt = ttk.Treeview(ex, columns=cols, show="tree headings", height=8, selectmode="extended")
+        xt.heading("#0", text=T("Type"))
+        xt.heading("item", text=T("Folder, file, pattern or SHA-256"))
+        xt.heading("note", text=T("Note"))
+        xt.column("#0", width=110, stretch=False)
+        xt.column("item", width=330)
+        xt.column("note", width=120, stretch=False)
+        xt.pack(fill="both", expand=True)
+        kinds = {"Folder": T("Folder"), "File": T("File"), "Pattern": T("Pattern"), "Trusted file": T("Trusted file")}
+
+        def fill():
+            xt.delete(*xt.get_children())
+            for kind, item, nt in X.summary():
+                xt.insert("", "end", text=kinds.get(kind, kind), values=(item, nt))
+
+        def x_err(f):
+            try:
+                f()
+            except ValueError as e2:
+                messagebox.showerror(T("Exclusions"), str(e2), parent=w)
+            fill()
+
+        def x_folder():
+            d = filedialog.askdirectory(parent=w, title=T("Exclude a folder"))
+            if d:
+                x_err(lambda: X.add_path(d))
+
+        def x_file():
+            f = filedialog.askopenfilename(parent=w, title=T("Exclude a file"))
+            if f:
+                x_err(lambda: X.add_path(f))
+
+        def x_pattern():
+            pat = simpledialog.askstring(T("Exclude a pattern"), T("File names to skip, for example *-dev.jar or "
+                                                                    "mymod-*.jar:"), parent=w)
+            if pat:
+                x_err(lambda: X.add_pattern(pat))
+
+        def x_remove():
+            for iid in xt.selection():
+                X.remove(xt.item(iid, "values")[0])
+            E.load_user_signatures()
+            fill()
+        xb = tk.Frame(ex, bg=PANEL)
+        xb.pack(fill="x", pady=(8, 0))
+        for lbl, cmd in (("Exclude a folder", x_folder), ("Exclude a file", x_file),
+                         ("Exclude a pattern", x_pattern)):
+            ttk.Button(xb, text=T(lbl) + "...", command=cmd).pack(side="left", padx=(0, 6))
+        ttk.Button(xb, text=T("Remove"), command=x_remove).pack(side="right")
+        fill()
+
         # -- language
         lg = page("Language")
         names = [T(n) if c == "" else n for c, n in LANGUAGES.items()]
@@ -2330,7 +2528,7 @@ class App:
         def save():
             S.update(online_modrinth=v_mr.get(), auto_update_signatures=v_sig.get(), check_app_updates=v_app.get(),
                      language=codes[names.index(v_lang.get())] if v_lang.get() in names else "",
-                     watch_downloads=v_dl.get(), watch_auto_quarantine=v_aq.get(),
+                     watch_downloads=v_dl.get(), watch_auto_quarantine=v_aq.get(), watch_folders=watched,
                      **{k: v.get().strip() for k, v in keys.items()})
             self.settings = S.load()
             errs = []
